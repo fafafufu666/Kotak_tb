@@ -36,6 +36,7 @@ the app; the old bracelet firmware and the v1 protocol are still in the repo for
 | ↳ [`relay/`](app/src/main/java/com/fallbracelet/relay/README.md) | HTTP client for the relay, relay discovery |
 | ↳ [`caregiver/`](app/src/main/java/com/fallbracelet/caregiver/README.md) | PMO mode: live stream, push, ESKALASI alerts |
 | ↳ [`ui/`](app/src/main/java/com/fallbracelet/ui/README.md) | Activity, view model, Compose screens (`pasien/`, `pmo/`) |
+| [`hardware/dispenser/`](hardware/dispenser/README.md) | 3D-printable upright dispenser after the concept image: a roller feeds one dose pouch from a locked stack into an open alcove (STL + Python source) |
 | [`firmware/`](firmware/README.md) | Arduino sketches |
 | ↳ [`kotak_obat/`](firmware/kotak_obat/README.md) | The medicine box firmware (ESP32 DevKit, protocol v2); pins in `config.h`, wiring in its README |
 | [`relay/`](relay/README.md) | Node relay, the PMO web page, API |

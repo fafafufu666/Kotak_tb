@@ -1,0 +1,112 @@
+# Upright pouch dispenser (3D model)
+
+A printable version of the concept image (`device.jpeg`, not in the repo): "cukup ulurkan tangan,
+dosis hari ini keluar" (just hold out your hand and today's dose comes out). It replaces the
+earlier carousel box. Each dose is **one flat pouch** (the blister stays sealed in a sachet). The
+box holds a stack of pouches and releases one at a time into an open alcove at the front.
+
+![Render and sections](render.png)
+
+The picture in `device.jpeg` is a cut-away, so the model has no side window onto the stack. The
+remaining count is shown on the display and in the app.
+
+## How it works
+
+1. **Loading (staff or PMO).** Unlock the lid (19 mm cam lock) and lift it off. Drop pouches flat
+   into the shaft at the back, up to ~15 of them (6 mm each). Put the follower weight on top and lock
+   the lid again.
+2. **Dose time.** The light bar and buzzer start (step 1 in the picture). The patient touches the
+   fingerprint sensor under the display (step 2).
+3. **Hold out a hand.** The hand sensor in the alcove ceiling sees the hand. The 28BYJ-48 turns the
+   feed roller under the stack, and its two O-rings drag the bottom pouch forward. The gap under the
+   shaft's front wall (the gate) is one pouch high, so the next pouch stays behind. Once the pouch is
+   out from under the gate, it tips over the edge of the drop hole and falls through the IR beam
+   (counted) onto the tray (step 3).
+4. **Taken.** The tray sensor sees the pouch lift off the tray, and the box sends the event to the
+   app (step 4).
+
+Side view of one dose (the real x = 0 section of the model, with the moving parts drawn on top):
+
+![Dispensing, side view](dispense.gif)
+
+To redraw it after changing the model: `pip install matplotlib pillow`, then `python3 animate.py`.
+
+## Parts (`stl/`)
+
+| File | Print orientation | Size (mm) | Notes |
+|---|---|---|---|
+| `bottom.stl` | as is | 130 × 130 × 2 | 4 × M3 × 8 into the base corners |
+| `base.stl` | upside down (tray floor on the bed) | 130 × 130 × 28 | tray floor with a shallow dish, slot for the tray sensor |
+| `middle.stl` | upside down (shelf on the bed) | 130 × 130 × 70 | alcove, shelf with the drop hole and roller slot, motor mount, roller bearing, buttons |
+| `column.stl` | as is | 130 × 130 × 116 | front face (light bar, display, fingerprint), stack shaft with the gate, deck ledges, lock catch |
+| `deck.stl` | as is | 124 × 67 × 2 | floor of the electronics space behind the front face; sits on ledges |
+| `lid.stl` | upside down | 130 × 130 × 8 | hole for the cam lock |
+| `roller.stl` | standing, D-bore down | Ø20 × 64 | two O-ring grooves |
+| `follower.stl` | as is | 62 × 52 × 12 | weight on top of the stack; fill the pocket with washers |
+| `travel_case.stl`, `travel_lid.stl` | as is / upside down | 70 × 66 × 47 | 7-day travel case ("kotak bepergian"): 1 to 7 dots on the front = Monday to Sunday |
+| `assembly.stl` | — | 130 × 130 × 212 | box parts in place, for viewing only |
+
+PLA (white, so the light bar's 0.8 mm skin glows), 0.2 mm layers, 3 walls, 15–20 % infill, no
+supports. The parts stack with 4 mm skirts. The column is the tallest part at 116 mm, so a
+220 × 220 bed is enough. Each joint is held by 4 × M3 × 8 screws through the left and right walls.
+
+## Other parts
+
+| Part | Where it goes |
+|---|---|
+| 28BYJ-48 5 V stepper + ULN2003 board | motor on the outside of the alcove's left wall (it runs back as the bracket), 2 × M3 × 6 self-tapping into the bosses; ULN2003 in the left space |
+| 2 × O-ring 16 × 2.5 mm (or rubber bands) | roller grooves |
+| M3 × 10 screw | the roller's axle, through the bearing on the right |
+| ESP32 DevKit | on the deck (double-sided tape) |
+| 2.8" ILI9341 SPI display (86 × 50 board) | slides down the rails behind the front wall from the top |
+| Round capacitive fingerprint sensor, R503 class | Ø25 hole under the display |
+| VL53L0X board (GY-530) | hand sensor: pocket on top of the shelf, looking down through the window |
+| 5 mm IR LED + 5 mm IR receiver/phototransistor | holes across the alcove, just under the ceiling (counts the pouch) |
+| TCRT5000 module | under the slot in the tray floor (sees the pouch on the tray) |
+| WS2812 / LED strip, 10 mm, ~8 LEDs | light-bar pocket behind the front wall's top edge |
+| 12 mm red momentary button | complaint button, right side |
+| 16 mm latching switch | battery switch, right side |
+| 18650 cell + holder, USB-C charge board, 5 V boost | the space to the right of the shaft; USB-C slot and charge LED in the back |
+| Buzzer | behind the grille on the left side |
+| 19 mm cam lock, 20 mm body | lid; the cam turns into the slot in the catch on the shaft's front wall |
+
+## Before printing
+
+These sizes come from common parts but are not checked against real ones. Measure yours and change
+the parameters at the top of `dispenser.py`:
+
+- **The pouch** (`POUCH_W`, `POUCH_D`, `POUCH_T`): the shaft and the gate height are sized from it.
+  If the gate is too high, two pouches come out. If it is too low, the pouch jams.
+- **Display board** (`DISP_BW`, `DISP_BH`, `DISP_T`, and `DISP_WIN_DX` if the glass is off-centre on
+  the board).
+- **Fingerprint sensor hole** (`FP_D`) and **cam lock** (`LOCK_HOLE_D`, `LOCK_FLAT`, `LOCK_LEN`).
+- **28BYJ-48 shaft length**: the roller expects ~9.5 mm from the mounting face, with 6 mm in the bore.
+
+Print the roller and a short test piece of the gate first. Feeding by friction depends on the
+pouch material.
+
+## Firmware (not done yet)
+
+The current firmware (`firmware/kotak_obat`) only has the lid sensor, the buzzer and an LED. This
+box needs, at least:
+
+- the stepper on 4 GPIOs to the ULN2003, run until the IR beam has been broken and then cleared
+  (one pouch out), with a time limit for a jam
+- hand sensor (I²C), tray sensor, IR beam, complaint button
+- display (SPI), fingerprint sensor (UART), light bar
+- the reed switch on `PIN_LID` can still report the lid opening for refills
+
+The BLE protocol's `LID_OPEN` event could stand for "pouch taken from the tray". This needs a
+decision before the firmware is written.
+
+## Changing the model
+
+All sizes are parameters at the top of `dispenser.py`. To rebuild the STLs:
+
+```sh
+pip install manifold3d trimesh numpy
+python3 dispenser.py
+```
+
+The script prints each part's size and volume. It also checks that the parts don't overlap, that
+the pouch's way from the stack to the tray is clear, and that nothing is in the motor's space.
