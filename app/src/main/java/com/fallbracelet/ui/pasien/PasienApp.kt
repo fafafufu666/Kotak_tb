@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -52,6 +53,7 @@ private enum class TabPasien(val judul: Int, val ikon: ImageVector) {
     Beranda(R.string.tab_beranda, Icons.Filled.Home),
     Riwayat(R.string.tab_riwayat, Icons.Filled.DateRange),
     Pmo(R.string.tab_pmo, Icons.Filled.Person),
+    Simulasi(R.string.tab_simulasi, Icons.Filled.PlayArrow),   // demo mode only
     Pengaturan(R.string.tab_pengaturan, Icons.Filled.Settings),
 }
 
@@ -76,16 +78,19 @@ fun PasienApp(vm: PasienViewModel, app: AppViewModel, enableBluetooth: () -> Uni
 
 @Composable
 private fun TabUtama(vm: PasienViewModel, app: AppViewModel, demo: Boolean) {
-    var tab by rememberSaveable { mutableStateOf(TabPasien.Beranda) }
+    var pilihan by rememberSaveable { mutableStateOf(TabPasien.Beranda) }
+    // The dispenser simulation is a demo page: hidden, and left, when demo mode is off.
+    val tabs = TabPasien.entries.filter { demo || it != TabPasien.Simulasi }
+    val tab = if (pilihan in tabs) pilihan else TabPasien.Beranda
     Scaffold(
         containerColor = WarnaPasien.Latar,
         topBar = { if (demo) PitaDemo() },
         bottomBar = {
             NavigationBar(containerColor = WarnaPasien.Kartu) {
-                TabPasien.entries.forEach { t ->
+                tabs.forEach { t ->
                     NavigationBarItem(
                         selected = tab == t,
-                        onClick = { tab = t },
+                        onClick = { pilihan = t },
                         icon = { Icon(t.ikon, contentDescription = null) },
                         label = { Text(stringResource(t.judul)) },
                     )
@@ -98,6 +103,7 @@ private fun TabUtama(vm: PasienViewModel, app: AppViewModel, demo: Boolean) {
                 TabPasien.Beranda -> BerandaScreen(vm, app)
                 TabPasien.Riwayat -> RiwayatScreen(vm)
                 TabPasien.Pmo -> PmoScreen(app, vm)
+                TabPasien.Simulasi -> SimulasiScreen(vm)
                 TabPasien.Pengaturan -> PengaturanScreen(vm, app)
             }
         }

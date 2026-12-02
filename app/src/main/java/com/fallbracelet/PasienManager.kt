@@ -558,6 +558,12 @@ class PasienManager(
         repo.setDemoAktif(true)
     }
 
+    /** Moves the virtual clock forward to [target] (never back); the dispenser simulation's "dose time". */
+    suspend fun majukanKe(target: Instant) {
+        val (waktu, _) = sekarang()
+        if (waktu.isBefore(target)) majukanJam(Duration.between(waktu, target))
+    }
+
     /** Moves the virtual clock just past today's missed limit. */
     suspend fun majukanKeBatasTerlewat() {
         val hariIni = keadaan.value?.hariIni ?: return

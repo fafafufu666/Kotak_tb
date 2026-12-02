@@ -31,6 +31,10 @@ Side view of one dose (the real x = 0 section of the model, with the moving part
 
 To redraw it after changing the model: `pip install matplotlib pillow`, then `python3 animate.py`.
 
+The app shows the same mechanism on its "Simulasi" tab while demo mode is on, where it can be driven step by step (fingerprint, hand, take, skip, jam, refill, power cut) and is linked to the demo's dose records. After changing the
+model, run `python3 export_app.py`: it writes the side section to
+`app/src/main/assets/dispenser_samping.json`.
+
 ## Parts (`stl/`)
 
 | File | Print orientation | Size (mm) | Notes |
