@@ -1,8 +1,12 @@
 package com.fallbracelet.ui.pasien
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.fallbracelet.R
 import com.fallbracelet.kotak
 import com.fallbracelet.manager
 import com.fallbracelet.pasien
@@ -21,7 +25,7 @@ class PasienViewModel(app: Application) : AndroidViewModel(app) {
     val pengaturan = p.pengaturan
     val aturan = p.aturan
 
-    // The medicine box in use (the real one or the simulated ESP32), protocol v2
+    // The pouch dispenser in use (the real one or the simulated ESP32), protocol v3
     val linkKotak = k.tautan.link
     val statusKotak = k.tautan.status
     val configKotak = k.tautan.config
@@ -33,8 +37,29 @@ class PasienViewModel(app: Application) : AndroidViewModel(app) {
     fun ubahNama(nama: String) = viewModelScope.launch { p.repo.setNama(nama) }
     fun ubahJamMinum(jam: LocalTime) = viewModelScope.launch { p.ubahJamMinum(jam) }
     fun konfirmasiManual() = viewModelScope.launch { p.konfirmasiManual() }
-    /** The simulated box's lid opens and closes; the event comes back over protocol v2. */
-    fun bukaKotakSimulasi() { k.bukaTutup() }
+    /** Why the last "Ambil dosis (simulasi)" gave nothing (a string id), or null. */
+    var pesanAmbil by mutableStateOf<Int?>(null)
+        private set
+
+    /** Takes today's dose from the simulated box; DOSE_TAKEN comes back over protocol v3. */
+    fun ambilDosisSimulasi() = viewModelScope.launch {
+        pesanAmbil = null
+        pesanAmbil = when (k.ambilDosisSimulasi()) {
+            null -> null
+            com.fallbracelet.kotak.KotakManager.HasilAmbilSimulasi.KOSONG -> R.string.kotak_ambil_kosong
+            com.fallbracelet.kotak.KotakManager.HasilAmbilSimulasi.BELUM_WAKTUNYA ->
+                if (keadaan.value?.hariIni?.status?.tercatat == true) R.string.kotak_ambil_sudah else R.string.kotak_ambil_belum_waktunya
+        }
+        // An answer to this press only: gone before it can describe another day.
+        if (pesanAmbil != null) {
+            kotlinx.coroutines.delay(PESAN_AMBIL_MS)
+            pesanAmbil = null
+        }
+    }
+
+    private companion object {
+        const val PESAN_AMBIL_MS = 6_000L
+    }
     fun setKotakDalamJangkauan(ya: Boolean) = k.setDalamJangkauan(ya)
     fun cariKotak() { k.cari() }
     fun ujiKotak() { k.uji() }

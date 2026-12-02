@@ -294,6 +294,8 @@ private fun teksPeringatan(p: Peringatan): String {
         JenisPeringatan.DOSIS_TERLEWAT -> R.string.simulasi_p_terlewat
         JenisPeringatan.KABAR_PMO -> R.string.simulasi_p_kabar_pmo
         JenisPeringatan.KABAR_PMO_MENUNGGU -> R.string.simulasi_p_kabar_pmo_menunggu
+        JenisPeringatan.TIDAK_DIBERI -> R.string.simulasi_p_tidak_diberi
+        JenisPeringatan.KOTAK_ASLI -> R.string.simulasi_p_kotak_asli
         JenisPeringatan.KARTRID_DIISI -> R.string.simulasi_p_diisi
         JenisPeringatan.KELUHAN -> R.string.simulasi_p_keluhan
         JenisPeringatan.LISTRIK_PADAM -> R.string.simulasi_p_listrik_padam

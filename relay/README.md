@@ -79,7 +79,7 @@ and allow plain HTTP. Anything outside the home network needs HTTPS, e.g. a Clou
 Open `http://<relay address>:8787/` on any phone or laptop on the same WiFi. Link with the 6-digit
 code from the patient's PMO tab and a name (shown to the patient as "Dilihat oleh …"). Per patient:
 "Pendamping untuk [nama]", the day number, a DEMO badge in demo mode, an alert card for each unseen
-ESKALASI ("2 dosis terlewat berturut-turut", "Terakhir dibuka: …") with **Tandai dilihat**, the
+ESKALASI ("2 dosis terlewat berturut-turut", "Dosis terakhir dari kotak: …") with **Tandai dilihat**, the
 7-day row (✓ diminum, ✗ terlewat, ! terlambat, • belum, – belum dipantau) and the list of past
 ESKALASI. A new or re-sent ESKALASI opens an overlay with a short chime and vibration; "Nanti"
 puts it aside until it is re-sent. The token stays in that browser's storage, so a reload keeps
@@ -121,7 +121,7 @@ the fork's names: "wearer" is the patient's phone, "caregiver" is the PMO.
 | `POST /v1/invites` | wearer | 6-digit code, single use, 15 min |
 | `POST /v1/link` | caregiver | `{code, name}`; returns a caregiver token (send an existing one to follow another wearer) |
 | `GET /v1/caregivers`, `DELETE /v1/caregivers/:id` | wearer | List / remove linked caregivers |
-| `POST /v1/events` | wearer | Idempotent on (wearer, deviceAddress, seq). An `ESKALASI` also carries `detail` (tanggal, hariKe, terlewatBerturut, terakhirDibuka, hariRawan), `demo`, and the app's `ulangKirimMenit` / `maksUlang` (from `eskalasi.ulang_kirim_menit` / `eskalasi.maks_ulang`). The app sends deviceAddress `kotakobat` (or `demo-<run id>`) and seq = the missed date's epoch day, so one per date |
+| `POST /v1/events` | wearer | Idempotent on (wearer, deviceAddress, seq). An `ESKALASI` also carries `detail` (tanggal, hariKe, terlewatBerturut, terakhirDibuka = the last dose taken from the box, hariRawan), `demo`, and the app's `ulangKirimMenit` / `maksUlang` (from `eskalasi.ulang_kirim_menit` / `eskalasi.maks_ulang`). The app sends deviceAddress `kotakobat` (or `demo-<run id>`) and seq = the missed date's epoch day, so one per date |
 | `POST /v1/status-harian` | wearer | The daily summary (STATUS_HARIAN): `{tanggal, demo, hariKe, totalHari, terakhirDibuka, hariRawan, terlewatBerturut, hari: [{tanggal, hariKe, status, waktu}]}`, the last 7 days. Idempotent; the reply lists recent ESKALASI with `ackedBy` / `ackedAt` |
 | `POST /v1/heartbeat` | wearer | Latest status; reply carries acknowledgements and the caregiver count |
 | `GET /v1/dashboard` | caregiver | Each followed wearer with status, `ringkasan` (latest summary), `days` (the 7-day row in the current mode) and the last 100 events (`?limit=` up to 1000) |

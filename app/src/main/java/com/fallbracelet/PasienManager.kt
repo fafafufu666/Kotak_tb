@@ -73,9 +73,10 @@ data class KeadaanPasien(
     /** Every day from the start to today, oldest first. */
     val semuaHari: List<CatatanHari>,
     val minggu: List<Pair<LocalDate, CatatanHari?>>,
-    /** Box openings outside every dose window, newest first. */
+    /** Box doses taken outside every dose window, newest first. */
     val diLuarJadwal: List<Instant>,
-    val terakhirDibuka: Instant?,
+    /** The last pouch taken from the box. */
+    val terakhirDiambil: Instant?,
     val hariRawan: HasilHariRawan,
     val terlewatBerturut: Int,
     val dosisTercatat: Int,
@@ -184,7 +185,7 @@ class PasienManager(
 
         // Demo rows count only while demo mode is on.
         val dipakai = kejadian.filter { p.demo.aktif || !it.demo }
-        val buka = dipakai.filter { it.jenis == JenisKejadian.LID_OPEN.name }.map { Instant.ofEpochMilli(it.waktu) }
+        val dariKotak = dipakai.filter { it.jenis == JenisKejadian.DOSIS_KOTAK.name }.map { Instant.ofEpochMilli(it.waktu) }
         val manual = dipakai.filter { it.jenis == JenisKejadian.KONFIRMASI_MANUAL.name }.map { Instant.ofEpochMilli(it.waktu) }
 
         val hariKe = LogikaKepatuhan.hariKe(mulai, hariIniTanggal)
@@ -193,7 +194,7 @@ class PasienManager(
         val periode = p.bepergian.filter { it.demo == p.demo.aktif }
         val bepergianPada = { t: LocalDate -> ModeBepergian.aktifPada(t, periode) }
         val semua = RingkasanHarian.hari(
-            mulai, sampai, riwayatJam, zona, sekarang, buka, manual, a.dosis,
+            mulai, sampai, riwayatJam, zona, sekarang, dariKotak, manual, a.dosis,
             bepergianPada = bepergianPada, dipantauSejak = dipantau,
         )
         val statusHarian = semua.map { it.status }
@@ -210,8 +211,8 @@ class PasienManager(
             hariIni = semua.lastOrNull()?.takeIf { it.tanggal == hariIniTanggal },
             semuaHari = semua,
             minggu = RingkasanHarian.mingguIni(hariIniTanggal, semua),
-            diLuarJadwal = RingkasanHarian.dibukaDiLuarJadwal(buka, mulai, riwayatJam, zona, sekarang, a.dosis),
-            terakhirDibuka = buka.filter { !it.isAfter(sekarang) }.maxOrNull(),
+            diLuarJadwal = RingkasanHarian.dibukaDiLuarJadwal(dariKotak, mulai, riwayatJam, zona, sekarang, a.dosis),
+            terakhirDiambil = dariKotak.filter { !it.isAfter(sekarang) }.maxOrNull(),
             hariRawan = LogikaKepatuhan.hariRawan(hariKe, hariIniTanggal, statusHarian, a.hariRawan, a.pengobatan),
             terlewatBerturut = LogikaKepatuhan.terlewatBerturut(statusHarian),
             dosisTercatat = RingkasanHarian.dosisTercatat(semua),
@@ -250,25 +251,15 @@ class PasienManager(
     // --- Records -----------------------------------------------------------------------------
 
     /**
-     * The one path for every box opening: the simulated box now, the real box over BLE from
-     * stage 4 (its event time, or receive time when the box clock wasn't set).
-     */
-    suspend fun catatPembukaanKotak(waktu: Instant, sumber: SumberKejadian, demo: Boolean) {
-        dao.tambah(KejadianPasien(
-            jenis = JenisKejadian.LID_OPEN.name, waktu = waktu.toEpochMilli(),
-            diterimaPada = System.currentTimeMillis(), sumber = sumber.name, demo = demo,
-        ))
-    }
-
-    /**
-     * LID_OPEN from a box (the simulated ESP32 now, the real box over BLE later). [waktu] is the
-     * box's time, or the receive time when its clock wasn't set (PRD F3). False when this
-     * (box, seq) was already stored: a resend after a lost ACK.
+     * DOSE_TAKEN from the dispenser (the simulated ESP32 or the real box over BLE): the patient's
+     * fingerprint was accepted and the pouch was lifted off the tray. [waktu] is the box's time,
+     * or the receive time when its clock wasn't set (PRD F3). False when this (box, seq) was
+     * already stored: a resend after a lost ACK.
      */
     suspend fun catatDariKotak(waktu: Instant, sumber: SumberKejadian, perangkat: String, seq: Long): Boolean {
         val demo = repo.pengaturan.first().demo.aktif
         return dao.tambahDariKotak(KejadianPasien(
-            jenis = JenisKejadian.LID_OPEN.name, waktu = waktu.toEpochMilli(),
+            jenis = JenisKejadian.DOSIS_KOTAK.name, waktu = waktu.toEpochMilli(),
             diterimaPada = System.currentTimeMillis(), sumber = sumber.name, demo = demo,
             perangkat = perangkat, seqKotak = seq,
         )) != -1L
@@ -424,7 +415,7 @@ class PasienManager(
             kunci = "$perangkat/$tanggal", tanggal = tanggal.toString(), perangkat = perangkat, demo = demo,
             dibuatPada = k.sekarang.toEpochMilli(), hariKe = LogikaKepatuhan.hariKe(k.tanggalMulai, tanggal),
             terlewatBerturut = RencanaEskalasi.terlewatBerturutPada(k.semuaHari, tanggal),
-            terakhirDibuka = k.terakhirDibuka?.toEpochMilli(), hariRawan = k.hariRawan.rawan, kirim = kirim,
+            terakhirDibuka = k.terakhirDiambil?.toEpochMilli(), hariRawan = k.hariRawan.rawan, kirim = kirim,
             terkirimPada = null, idRelay = null, dilihatOleh = null, dilihatPada = null,
         )
         rencana.dilewati.forEach { dao.tambahEskalasi(rekam(it, kirim = false)) }
@@ -504,7 +495,7 @@ class PasienManager(
             .put("demo", k.pengaturan.demo.aktif)
             .put("hariKe", k.hariKe)
             .put("totalHari", k.totalHari)
-            .put("terakhirDibuka", k.terakhirDibuka?.toEpochMilli() ?: JSONObject.NULL)
+            .put("terakhirDibuka", k.terakhirDiambil?.toEpochMilli() ?: JSONObject.NULL)
             .put("hariRawan", k.hariRawan.rawan)
             .put("terlewatBerturut", k.terlewatBerturut)
             .put("bepergianSampai", k.bepergian?.sampai?.toString() ?: JSONObject.NULL)
@@ -585,7 +576,7 @@ class PasienManager(
         dao.hapusDemo()
         dao.tambahSemua(buka.map {
             KejadianPasien(
-                jenis = JenisKejadian.LID_OPEN.name, waktu = it.toEpochMilli(), diterimaPada = System.currentTimeMillis(),
+                jenis = JenisKejadian.DOSIS_KOTAK.name, waktu = it.toEpochMilli(), diterimaPada = System.currentTimeMillis(),
                 sumber = SumberKejadian.SIMULASI.name, demo = true,
             )
         })

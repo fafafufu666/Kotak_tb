@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.fallbracelet.R
 import com.fallbracelet.adherence.Fase
 import com.fallbracelet.ble.LinkState
+import com.fallbracelet.kotak.KeadaanKotak
 import com.fallbracelet.ui.AppViewModel
 import java.time.ZoneId
 import androidx.compose.runtime.collectAsState
@@ -108,21 +109,37 @@ fun BerandaScreen(vm: PasienViewModel, app: AppViewModel) {
                     }
                 }
                 Text(
-                    keadaan.terakhirDibuka?.let { stringResource(R.string.kotak_terakhir_dibuka, Format.waktu(it, zona)) }
+                    keadaan.terakhirDiambil?.let { stringResource(R.string.kotak_terakhir_dibuka, Format.waktu(it, zona)) }
                         ?: stringResource(R.string.kotak_belum_dibuka),
                     color = WarnaPasien.Redup,
                 )
                 status?.let { st ->
-                    if (st.keadaan == com.fallbracelet.kotak.KeadaanKotak.ALARM) {
-                        Text(stringResource(R.string.kotak_berbunyi), color = WarnaPasien.Waspada, style = MaterialTheme.typography.titleMedium)
+                    when (st.keadaan) {
+                        KeadaanKotak.ALARM ->
+                            Text(stringResource(R.string.kotak_berbunyi), color = WarnaPasien.Waspada, style = MaterialTheme.typography.titleMedium)
+                        KeadaanKotak.MACET ->
+                            Text(stringResource(R.string.kotak_macet), color = WarnaPasien.Buruk, style = MaterialTheme.typography.titleMedium)
+                        KeadaanKotak.DI_BAKI ->
+                            Text(stringResource(R.string.kotak_di_baki), color = WarnaPasien.Waspada, style = MaterialTheme.typography.titleMedium)
+                        else -> Unit
                     }
+                    st.sisaKantong?.let { n ->
+                        val (teks, warnaSisa) = when {
+                            n == 0 -> stringResource(R.string.kotak_sisa_habis) to WarnaPasien.Buruk
+                            n <= BATAS_MENIPIS -> stringResource(R.string.kotak_sisa_menipis, n) to WarnaPasien.Waspada
+                            else -> stringResource(R.string.kotak_sisa, n) to WarnaPasien.Redup
+                        }
+                        Text(teks, color = warnaSisa)
+                    }
+                    if (st.pakaiBaterai) Text(stringResource(R.string.kotak_pakai_baterai), color = WarnaPasien.Waspada)
                     if (st.antrean > 0) {
                         Text(stringResource(R.string.kotak_antrean, st.antrean), color = WarnaPasien.Redup, style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 if (!adaKotak) {
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = vm::bukaKotakSimulasi) { Text(stringResource(R.string.kotak_buka_simulasi)) }
+                    OutlinedButton(onClick = { vm.ambilDosisSimulasi() }) { Text(stringResource(R.string.kotak_buka_simulasi)) }
+                    vm.pesanAmbil?.let { Text(stringResource(it), color = WarnaPasien.Waspada, style = MaterialTheme.typography.bodySmall) }
                 }
             }
 
@@ -203,3 +220,6 @@ fun BerandaScreen(vm: PasienViewModel, app: AppViewModel) {
         }
     }
 }
+
+/** Pouches left at or below this: the box card warns (as the box's own screen does). */
+private const val BATAS_MENIPIS = 3

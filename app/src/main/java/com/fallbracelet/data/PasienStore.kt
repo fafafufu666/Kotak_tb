@@ -17,8 +17,11 @@ import kotlinx.coroutines.flow.Flow
 
 /** What a [KejadianPasien] row records. */
 enum class JenisKejadian {
-    /** The box lid was opened (real box over BLE, or the simulated box). */
-    LID_OPEN,
+    /**
+     * The dispenser gave the patient's pouch and it was lifted off the tray (DOSE_TAKEN, real box
+     * over BLE or the simulated box). Stored as `LID_OPEN` by the old lid box; migration 4→5 renames those.
+     */
+    DOSIS_KOTAK,
     /** The patient pressed "Saya sudah minum obat". */
     KONFIRMASI_MANUAL,
 }
@@ -27,7 +30,7 @@ enum class JenisKejadian {
 enum class SumberKejadian { KOTAK, SIMULASI, PASIEN }
 
 /**
- * One patient-side record: a box opening or a manual confirmation. Day statuses are worked out
+ * One patient-side record: a dose taken from the box or a manual confirmation. Day statuses are worked out
  * from these by `adherence/RingkasanHarian`, so nothing derived is stored.
  */
 @Entity(
@@ -213,14 +216,14 @@ interface PasienDao {
  */
 @Database(
     entities = [KejadianPasien::class, JamMinumEntity::class, LogPengingat::class, EskalasiEntity::class],
-    version = 4, exportSchema = false,
+    version = 5, exportSchema = false,
 )
 abstract class PasienDatabase : RoomDatabase() {
     abstract fun pasien(): PasienDao
 
     companion object {
         fun create(context: Context): PasienDatabase =
-            Room.databaseBuilder(context, PasienDatabase::class.java, "pasien.db").addMigrations(MIGRASI_1_2, MIGRASI_2_3, MIGRASI_3_4).build()
+            Room.databaseBuilder(context, PasienDatabase::class.java, "pasien.db").addMigrations(MIGRASI_1_2, MIGRASI_2_3, MIGRASI_3_4, MIGRASI_4_5).build()
 
         /** Stage 2b: adds the reminder log; earlier records stay. */
         val MIGRASI_1_2 = object : Migration(1, 2) {
@@ -243,6 +246,16 @@ abstract class PasienDatabase : RoomDatabase() {
                     "CREATE UNIQUE INDEX IF NOT EXISTS `index_kejadian_pasien_perangkat_seqKotak` " +
                         "ON `kejadian_pasien` (`perangkat`, `seqKotak`)"
                 )
+            }
+        }
+
+        /**
+         * The pouch dispenser replaces the lid box: the old box's openings become box doses, so the
+         * history stays. (`eskalasi.terakhirDibuka` keeps its name: it now holds the last box dose.)
+         */
+        val MIGRASI_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("UPDATE `kejadian_pasien` SET `jenis` = 'DOSIS_KOTAK' WHERE `jenis` = 'LID_OPEN'")
             }
         }
 

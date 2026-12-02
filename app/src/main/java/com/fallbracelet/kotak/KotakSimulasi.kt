@@ -17,18 +17,31 @@ interface FlashKotak {
 /** What the simulated buzzer plays; the Android side turns it into sound. */
 enum class PolaBunyi { CARI, ALARM }
 
+/** What the fingerprint sensor's answer led to. */
+enum class HasilSidikJari {
+    /** The patient: READY, waiting for a hand. */
+    DITERIMA,
+    /** Not the patient's finger: FP_REJECTED queued. */
+    DITOLAK,
+    /** Today's pouch was already taken, or the dose window hasn't opened yet: nothing happens. */
+    BELUM_WAKTUNYA,
+}
+
 /**
- * A stand-in for the box's ESP32 firmware (PRD 5.2), driven only through protocol v2 bytes:
- * the phone writes TIME, CONFIG, EVENT_ACK and COMMAND and reads STATUS, CONFIG and EVENT,
- * exactly as it will over BLE. Behaves like the firmware should:
- * - F1: each lid opening queues LID_OPEN with the box's clock (LID_CLOSE on closing);
+ * A stand-in for the pouch dispenser's ESP32 firmware (PRD 5.2), driven only through protocol v3
+ * bytes: the phone writes TIME, CONFIG, EVENT_ACK and COMMAND and reads STATUS, CONFIG and EVENT,
+ * exactly as it will over BLE. Its sensors are the functions under "Sensors" (fingerprint, hand,
+ * IR beam, tray, lid lock, complaint button, USB power): the Simulasi tab and the demo button call
+ * them. Behaves like the firmware should (PROTOCOL.md):
+ * - F1: one pouch a day from the start of the dose window, only after the patient's fingerprint;
+ *   lifting it off the tray queues DOSE_TAKEN with the box's clock (the dose record);
  * - F2: events wait in flash and go out one at a time, oldest first, until the phone ACKs
  *   that seq; with no ACK after [ULANG_MS] the same event is sent again;
  * - F3: the clock comes from the phone's TIME; before that, events carry time 0;
- * - F4: at the dose time the buzzer rings until the lid is opened or the alarm length passes,
- *   unless the lid was already opened inside the dose window (from `jendelaAwalMenit` before);
+ * - F4: at the dose time the buzzer rings until the pouch is taken or the alarm length passes,
+ *   unless today's pouch was already taken;
  * - F5: FIND, TEST, DEMO_ALARM (and STOP_ALARM);
- * - F6: STATUS carries the clock-set flag, the queue length and (no) battery.
+ * - F6: STATUS carries the state, pouches left, the clock-set flag, the queue length and power.
  *
  * Android-free and synchronised; time always comes in as a parameter (real clock, ms), so tests
  * can drive it. [keluar] receives notifications and indications, [bunyi] the buzzer.
@@ -45,6 +58,8 @@ class KotakSimulasi(
     private var seqBerikut = 0L
     private val antrean = ArrayList<KejadianKotak>()
     private var config = ConfigKotak(jam = null, menit = 0, durasiAlarmMenit = 10, nama = "")
+    private var sisaKantong: Int? = null
+    private var terakhirDiambilMs: Long? = null          // box clock
 
     // Lost at power-off, like RAM
     private var hidupPadaMs = 0L
@@ -55,9 +70,10 @@ class KotakSimulasi(
     private var langgananEvent = false
     private var menungguAck: Long? = null
     private var dikirimPadaMs = 0L
-    private var tutupTerbuka = false
-    private var dibukaPadaMs = 0L                        // box clock
-    private var terakhirDibukaMs: Long? = null           // box clock
+    private var tahap = Tahap.SIAGA
+    private var tahapPadaMs = 0L                         // real clock
+    private var diBakiPadaMs = 0L                        // box clock
+    private var pakaiBaterai = false
     private var alarmSampaiMs: Long? = null              // box clock
     private var alarmSelesaiTanggal: LocalDate? = null
     private var alarmBunyiTerakhirMs = 0L
@@ -65,6 +81,9 @@ class KotakSimulasi(
     private var statusTerkirim: ByteArray? = null
 
     val nama: String get() = config.nama
+
+    /** Pouches in the cartridge (null: not counted yet). */
+    val sisa: Int? @Synchronized get() = sisaKantong
 
     /** Power on: load flash (a fresh box gets a random event counter and a name), queue BOX_ON. */
     @Synchronized
@@ -156,27 +175,112 @@ class KotakSimulasi(
         }
     }
 
-    // --- The lid ----------------------------------------------------------------------------------
+    // --- Sensors -----------------------------------------------------------------------------------
 
+    /** A finger on the fingerprint sensor: the patient's ([cocok]) or someone else's. */
     @Synchronized
-    fun buka(sekarangMs: Long) {
-        if (tutupTerbuka) return
-        tutupTerbuka = true
+    fun sidikJari(cocok: Boolean, sekarangMs: Long): HasilSidikJari {
+        if (!cocok) {
+            antre(JenisKejadianKotak.FP_REJECTED, sekarangMs)
+            return HasilSidikJari.DITOLAK
+        }
+        if (tahap != Tahap.SIAGA && tahap != Tahap.SIAP) return HasilSidikJari.BELUM_WAKTUNYA
+        if (!bolehMemberi(sekarangMs)) return HasilSidikJari.BELUM_WAKTUNYA
+        ke(Tahap.SIAP, sekarangMs)
+        return HasilSidikJari.DITERIMA
+    }
+
+    /** A hand under the sensor: after an accepted fingerprint the roller starts. False if nothing was started. */
+    @Synchronized
+    fun tangan(sekarangMs: Long): Boolean {
+        if (tahap != Tahap.SIAP) return false
+        val sisa = sisaKantong
+        if (sisa != null && sisa <= 0) {
+            antre(JenisKejadianKotak.CARTRIDGE_EMPTY, sekarangMs, sisaKantong = 0)
+            return false
+        }
+        ke(Tahap.MENGELUARKAN, sekarangMs)
+        return true
+    }
+
+    /** The IR beam was broken and cleared: one pouch is on the tray, the roller stops. */
+    @Synchronized
+    fun kantongTerhitung(sekarangMs: Long) {
+        if (tahap != Tahap.MENGELUARKAN) return
+        sisaKantong = sisaKantong?.let { (it - 1).coerceAtLeast(0) }
+        diBakiPadaMs = waktuKotak(sekarangMs)
+        ke(Tahap.DI_BAKI, sekarangMs)
+        simpan()
+    }
+
+    /** The roller ran its time limit without a pouch through the beam. */
+    @Synchronized
+    fun macet(sekarangMs: Long) {
+        if (tahap != Tahap.MENGELUARKAN) return
+        ke(Tahap.MACET, sekarangMs)
+        antre(JenisKejadianKotak.JAM, sekarangMs, sisaKantong = sisaKantong)
+    }
+
+    /** Staff cleared the jam (pouch back under the gate): the patient's fingerprint still counts. */
+    @Synchronized
+    fun macetDiatasi(sekarangMs: Long) {
+        if (tahap == Tahap.MACET) ke(Tahap.SIAP, sekarangMs)
+    }
+
+    /** The tray sensor sees the pouch lifted off: the dose record. */
+    @Synchronized
+    fun kantongDiambil(sekarangMs: Long) {
+        if (tahap != Tahap.DI_BAKI) return
         val t = waktuKotak(sekarangMs)
-        dibukaPadaMs = t
-        terakhirDibukaMs = t
+        terakhirDiambilMs = t
         val saatAlarm = alarmSampaiMs != null
         if (saatAlarm) hentikanAlarm(sekarangMs)
-        antre(JenisKejadianKotak.LID_OPEN, sekarangMs, saatAlarm = saatAlarm)
+        ke(Tahap.SIAGA, sekarangMs)
+        val tunggu = ((t - diBakiPadaMs) / 1000).toInt().coerceIn(0, 0xFFFF)
+        antre(JenisKejadianKotak.DOSE_TAKEN, sekarangMs, nilai = tunggu, saatAlarm = saatAlarm, sisaKantong = sisaKantong)
+    }
+
+    /** The cartridge was loaded (lid unlocked and locked again) with [jumlah] pouches. */
+    @Synchronized
+    fun isiUlang(jumlah: Int, sekarangMs: Long) {
+        sisaKantong = jumlah.coerceIn(0, 254)
+        antre(JenisKejadianKotak.REFILLED, sekarangMs, nilai = jumlah, sisaKantong = sisaKantong)
     }
 
     @Synchronized
-    fun tutup(sekarangMs: Long) {
-        if (!tutupTerbuka) return
-        tutupTerbuka = false
-        val menit = ((waktuKotak(sekarangMs) - dibukaPadaMs) / 60_000).toInt().coerceAtLeast(0)
-        antre(JenisKejadianKotak.LID_CLOSE, sekarangMs, menitTerbuka = menit)
+    fun keluhan(sekarangMs: Long) = antre(JenisKejadianKotak.COMPLAINT, sekarangMs, sisaKantong = sisaKantong)
+
+    /** USB power lost ([padam]) or back. */
+    @Synchronized
+    fun listrikPadam(padam: Boolean, sekarangMs: Long) {
+        pakaiBaterai = padam
+        kabarkanStatus(sekarangMs)
     }
+
+    /** Is today's pouch due: inside the dose window (or the reminder ringing) and not taken yet. */
+    private fun bolehMemberi(sekarangMs: Long): Boolean {
+        if (alarmSampaiMs != null) return true
+        val mulai = mulaiJendela(sekarangMs) ?: return false
+        val t = waktuKotak(sekarangMs)
+        return t >= mulai && (terakhirDiambilMs ?: Long.MIN_VALUE) < mulai
+    }
+
+    /** Start of today's dose window on the box clock; null before the clock and dose time are set. */
+    private fun mulaiJendela(sekarangMs: Long): Long? {
+        val jamDosis = config.jam ?: return null
+        if (jam == null) return null
+        val hariIni = tanggalLokal(waktuKotak(sekarangMs))
+        return hariIni.atTime(jamDosis, config.menit).toInstant(ZoneOffset.ofTotalSeconds(selisihUtcMenit * 60)).toEpochMilli() -
+            config.jendelaAwalMenit * 60_000L
+    }
+
+    private fun ke(t: Tahap, sekarangMs: Long) {
+        tahap = t
+        tahapPadaMs = sekarangMs
+        kabarkanStatus(sekarangMs)
+    }
+
+    private enum class Tahap { SIAGA, SIAP, MENGELUARKAN, DI_BAKI, MACET }
 
     // --- The main loop ----------------------------------------------------------------------------
 
@@ -184,6 +288,7 @@ class KotakSimulasi(
     @Synchronized
     fun detak(sekarangMs: Long) {
         periksaAlarm(sekarangMs)
+        if (tahap == Tahap.SIAP && sekarangMs - tahapPadaMs >= SIAP_MS) ke(Tahap.SIAGA, sekarangMs)
         if (alarmSampaiMs != null && sekarangMs - alarmBunyiTerakhirMs >= BUNYI_ULANG_MS) {
             alarmBunyiTerakhirMs = sekarangMs
             bunyi?.invoke(PolaBunyi.ALARM)
@@ -203,24 +308,32 @@ class KotakSimulasi(
 
     private fun status(sekarangMs: Long) = StatusKotak(
         keadaan = when {
+            tahap == Tahap.SIAP -> KeadaanKotak.SIAP
+            tahap == Tahap.MENGELUARKAN -> KeadaanKotak.MENGELUARKAN
+            tahap == Tahap.DI_BAKI -> KeadaanKotak.DI_BAKI
+            tahap == Tahap.MACET -> KeadaanKotak.MACET
             alarmSampaiMs != null -> KeadaanKotak.ALARM
             sekarangMs < cariSampaiMs -> KeadaanKotak.CARI
             else -> KeadaanKotak.SIAGA
         },
         bateraiPersen = null, bateraiMv = 0,
-        tutupTerbuka = tutupTerbuka,
+        sisaKantong = sisaKantong,
         jamDisetel = jam != null,
         bateraiLemah = false,
         configDisetel = config.jam != null,
+        pakaiBaterai = pakaiBaterai,
         antrean = antrean.size,
         uptimeDetik = (sekarangMs - hidupPadaMs) / 1000,
     )
 
-    private fun antre(jenis: JenisKejadianKotak, sekarangMs: Long, menitTerbuka: Int = 0, saatAlarm: Boolean = false) {
+    private fun antre(
+        jenis: JenisKejadianKotak, sekarangMs: Long,
+        nilai: Int = 0, saatAlarm: Boolean = false, sisaKantong: Int? = null,
+    ) {
         antrean += KejadianKotak(
             seq = seqBerikut++, jenis = jenis, bateraiPersen = null,
             epochDetik = if (jam != null) waktuKotak(sekarangMs) / 1000 else 0,
-            menitTerbuka = menitTerbuka, saatAlarm = saatAlarm,
+            nilai = nilai, saatAlarm = saatAlarm, sisaKantong = sisaKantong,
         )
         simpan()
         if (menungguAck == null) kirimBerikut(sekarangMs)
@@ -243,7 +356,7 @@ class KotakSimulasi(
         keluar?.invoke(KotakProtokol.STATUS, b)
     }
 
-    /** F4: ring from the dose time for the alarm length, unless the lid was opened since then. */
+    /** F4: ring from the dose time for the alarm length, unless today's pouch was already taken. */
     private fun periksaAlarm(sekarangMs: Long) {
         val t = waktuKotak(sekarangMs)
         alarmSampaiMs?.let { sampai ->
@@ -260,7 +373,7 @@ class KotakSimulasi(
         val mulai = hariIni.atTime(jamDosis, config.menit).toInstant(ZoneOffset.ofTotalSeconds(selisihUtcMenit * 60)).toEpochMilli()
         val sampai = mulai + config.durasiAlarmMenit * 60_000L
         if (t < mulai || t >= sampai) return
-        if ((terakhirDibukaMs ?: Long.MIN_VALUE) >= mulai - config.jendelaAwalMenit * 60_000L) {
+        if ((terakhirDiambilMs ?: Long.MIN_VALUE) >= mulai - config.jendelaAwalMenit * 60_000L) {
             alarmSelesaiTanggal = hariIni
             return
         }
@@ -298,13 +411,16 @@ class KotakSimulasi(
             menit = j.getInt("menit"), durasiAlarmMenit = j.getInt("durasi"), jendelaAwalMenit = j.optInt("awal", 0),
             nama = j.getString("nama"),
         )
+        sisaKantong = if (j.isNull("sisa") || !j.has("sisa")) null else j.getInt("sisa")
+        terakhirDiambilMs = if (j.has("diambil") && !j.isNull("diambil")) j.getLong("diambil") else null
         antrean.clear()
         val a = j.getJSONArray("antrean")
         for (i in 0 until a.length()) {
             val e = a.getJSONObject(i)
             antrean += KejadianKotak(
                 seq = e.getLong("seq"), jenis = JenisKejadianKotak.dari(e.getInt("jenis")), bateraiPersen = null,
-                epochDetik = e.getLong("epoch"), menitTerbuka = e.getInt("menit"), saatAlarm = e.getBoolean("alarm"),
+                epochDetik = e.getLong("epoch"), nilai = e.optInt("nilai"), saatAlarm = e.optBoolean("alarm"),
+                sisaKantong = if (e.has("sisa")) e.getInt("sisa") else null,
             )
         }
     }
@@ -313,11 +429,12 @@ class KotakSimulasi(
         val a = JSONArray()
         antrean.forEach { e ->
             a.put(JSONObject().put("seq", e.seq).put("jenis", e.jenis.kode).put("epoch", e.epochDetik)
-                .put("menit", e.menitTerbuka).put("alarm", e.saatAlarm))
+                .put("nilai", e.nilai).put("alarm", e.saatAlarm).apply { e.sisaKantong?.let { put("sisa", it) } })
         }
         flash.simpan(JSONObject()
             .put("seq", seqBerikut).put("jam", config.jam ?: JSONObject.NULL).put("menit", config.menit)
             .put("durasi", config.durasiAlarmMenit).put("awal", config.jendelaAwalMenit).put("nama", config.nama).put("antrean", a)
+            .put("sisa", sisaKantong ?: JSONObject.NULL).put("diambil", terakhirDiambilMs ?: JSONObject.NULL)
             .toString())
     }
 
@@ -325,6 +442,8 @@ class KotakSimulasi(
         /** No ACK after this long: send the same event again. */
         const val ULANG_MS = 10_000L
         const val CARI_MS = 3_000L
+        /** An accepted fingerprint waits this long for a hand. */
+        const val SIAP_MS = 60_000L
         /** While the reminder rings, the buzzer pattern repeats this often. */
         const val BUNYI_ULANG_MS = 20_000L
     }

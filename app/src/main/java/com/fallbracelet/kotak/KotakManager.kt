@@ -28,12 +28,13 @@ import java.time.Instant
 /**
  * Patient mode's medicine box (PRD 5). With a box paired (P3) it is the real ESP32 over BLE
  * ([TautanBle]); after "Lewati, pakai kotak simulasi" it is [KotakSimulasi], an ESP32 stand-in
- * inside the app reached through [TautanSimulasi]. Both speak protocol v2, and this class does the
- * same with either:
+ * inside the app reached through [TautanSimulasi]. Both are the pouch dispenser and speak
+ * protocol v3, and this class does the same with either:
  * - connects while patient mode is set up, sets the box clock (the app's clock, so the virtual one
  *   in demo mode) and writes the dose time, alarm length and early window when they change;
- * - stores each LID_OPEN through [PasienManager.catatDariKotak] (box time, or receive time if
- *   the box clock wasn't set), then ACKs it, so the box only drops it once it is stored;
+ * - stores each DOSE_TAKEN (fingerprint accepted, pouch lifted off the tray) through
+ *   [PasienManager.catatDariKotak] (box time, or receive time if the box clock wasn't set), then
+ *   ACKs it, so the box only drops it once it is stored. The other events are only logged;
  * - keeps [KotakService] running while the real box is in use, and plays the simulated buzzer.
  */
 class KotakManager(
@@ -49,7 +50,11 @@ class KotakManager(
     }
 
     /** The simulated ESP32. Powered on with the app (the box is on USB power in the demo). */
-    val simulasi = KotakSimulasi(flash).apply { hidup(System.currentTimeMillis()) }
+    val simulasi = KotakSimulasi(flash).apply {
+        hidup(System.currentTimeMillis())
+        // A new simulated box comes filled, as staff would hand it over.
+        if (sisa == null) isiUlang(SISA_SIMULASI, System.currentTimeMillis())
+    }
     private val tautanSimulasi = TautanSimulasi(simulasi, scope)
     private var tautanBle: TautanBle? = null
     private val pilihan = MutableStateFlow<TautanKotak>(tautanSimulasi)
@@ -170,25 +175,41 @@ class KotakManager(
         val asli = t is TautanBle
         Log.i(TAG, "Event ${e.seq} ${e.jenis} from ${if (asli) "box" else "simulated box"}")
         when (e.jenis) {
-            JenisKejadianKotak.LID_OPEN -> {
+            JenisKejadianKotak.DOSE_TAKEN -> {
                 val waktu = if (e.epochDetik > 0) Instant.ofEpochSecond(e.epochDetik) else Instant.ofEpochSecond(pasien.waktuUntukKotak().first)
                 val nama = if (asli) t.config.value?.nama ?: hp.value.deviceName ?: (t as TautanBle).alamat else simulasi.nama
                 pasien.catatDariKotak(waktu, if (asli) SumberKejadian.KOTAK else SumberKejadian.SIMULASI, nama, e.seq)
             }
             JenisKejadianKotak.TEST -> _ujiDiterima.value = Instant.now()
-            else -> Unit // LID_CLOSE, BOX_ON, LOW_BATTERY: nothing to record yet
+            // FP_REJECTED, JAM, REFILLED, COMPLAINT, CARTRIDGE_EMPTY, BOX_ON, LOW_BATTERY: not
+            // recorded yet; the box's state (jam, pouches left, power) shows from STATUS.
+            else -> Unit
         }
         t.ack(e.seq)
     }
 
     // --- What the patient (or the demo) does to the simulated box -------------------------------
 
-    /** The lid opened and, a moment later, closed again: a hand taking the day's dose. */
-    fun bukaTutup() = scope.launch {
-        simulasi.buka(System.currentTimeMillis())
-        delay(TUTUP_SESUDAH_MS)
-        simulasi.tutup(System.currentTimeMillis())
+    /**
+     * The patient takes today's dose from the simulated box in one go: fingerprint, hand, the
+     * pouch falls through the beam, and is lifted off the tray (DOSE_TAKEN comes back over the
+     * protocol). Null when it went through; else why the box gave nothing.
+     */
+    suspend fun ambilDosisSimulasi(): HasilAmbilSimulasi? {
+        val now = { System.currentTimeMillis() }
+        when (simulasi.sidikJari(true, now())) {
+            HasilSidikJari.DITERIMA -> Unit
+            else -> return HasilAmbilSimulasi.BELUM_WAKTUNYA
+        }
+        if (!simulasi.tangan(now())) return HasilAmbilSimulasi.KOSONG
+        delay(KELUAR_MS)
+        simulasi.kantongTerhitung(now())
+        delay(AMBIL_MS)
+        simulasi.kantongDiambil(now())
+        return null
     }
+
+    enum class HasilAmbilSimulasi { BELUM_WAKTUNYA, KOSONG }
 
     fun setDalamJangkauan(ya: Boolean) {
         _dalamJangkauan.value = ya
@@ -221,6 +242,8 @@ class KotakManager(
         const val TAG = "KotakManager"
         const val KUNCI_FLASH = "flash"
         const val DETAK_MS = 500L
-        const val TUTUP_SESUDAH_MS = 2_000L
+        const val KELUAR_MS = 1_500L
+        const val AMBIL_MS = 1_000L
+        const val SISA_SIMULASI = 12
     }
 }

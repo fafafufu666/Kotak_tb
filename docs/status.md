@@ -2,7 +2,7 @@
 
 ## 1. Tahap saat ini
 Semua pekerjaan ada di `main` (dan di GitHub); tidak ada cabang lain. Tahap 0 sampai 6 (P9), uji awal Tahap 7 dengan kotak tiruan, "Rapikan PMO", dan (25-11-2026) kotak memakai **ESP32 DevKit** (bukan lagi ESP32-C3 Super Mini), firmware kotak berjalan di papan itu, dan aplikasi punya tautan BLE ke kotak asli; diuji dengan papan saja (tutup lewat perintah serial), lihat `docs/hasil_uji.md`.
-Berikutnya: merakit sensor tutup, buzzer, dan LED ke DevKit (pin di `firmware/kotak_obat/README.md`), lalu uji Tahap 7 sesungguhnya. Syarat skenario 6 uji awal (teks notifikasi dan saluran gelang) sudah dikerjakan, tinggal dicek ulang.
+Berikutnya (02-12-2026): kotak sekarang **dispenser kantong** (`hardware/dispenser`, protokol v3). Merakit roller, sinar IR, sensor baki, tombol keluhan ke DevKit (pin di `firmware/kotak_obat/README.md`), menulis driver sidik jari (R503) dan sensor tangan (VL53L0X), lalu uji Tahap 7 sesungguhnya dengan dispenser.
 
 ## 2. Sudah jadi dan sudah diuji
 - Tahap 0 (di `main`): build APK lewat GitHub Actions, `applicationId` `id.esgas.kotakobat`, nama `[NAMA APLIKASI]` (sejak 24-11-2026 "Tuntas"). APK terpasang dan terbuka di HP Abyan.
@@ -150,3 +150,9 @@ Asumsi Claude di Tahap 2b:
 
 ## 8. Terakhir diperbarui
 25-11-2026, sesudah tautan BLE ke kotak asli di ESP32 DevKit diuji dan cabang `tautan-ble` digabung ke `main`
+
+- Kotak bertutup diganti dispenser kantong (02-12-2026; build lokal: 136 tes unit lulus, tes relay lulus, firmware dikompilasi untuk DevKit, belum dijalankan di papan). Protokol v3: `DOSE_TAKEN` (sidik jari pasien cocok, satu kantong lewat sinar IR, diangkat dari baki) menggantikan `LID_OPEN`/`LID_CLOSE` dan menjadi satu-satunya catatan "Sudah diminum (kotak)"; kejadian baru `FP_REJECTED`, `JAM`, `REFILLED`, `COMPLAINT`, `CARTRIDGE_EMPTY`; STATUS memuat sisa kantong dan listrik padam. Kotak memberi satu kantong per hari mulai awal jendela minum. Migrasi `pasien.db` 4 ke 5 mengubah catatan `LID_OPEN` lama menjadi dosis dari kotak. Teks persetujuan menyebut sidik jari (hanya disimpan di sensor kotak). Diuji di tablet Xiaomi (mode demo, kotak simulasi) 02-12-2026 21.10–21.16 WIB:
+  - migrasi berjalan, riwayat lama tetap; Beranda "Dosis terakhir diambil", "Kartrid: 12 kantong";
+  - "Ambil dosis (simulasi)" → `DOSE_TAKEN` → "Sudah diminum (kotak) · Tercatat", kartrid 11; ditekan lagi hari itu → "Dosis hari ini sudah diambil dari kotak", kartrid tetap;
+  - tab Simulasi: sidik jari lain → `FP_REJECTED`; sidik jari, tangan, ambil → `DOSE_TAKEN` dan Sudah diminum (kotak); macet → `JAM`, atasi macet → dosis tercatat; isi ulang → `REFILLED` (15); tombol keluhan → `COMPLAINT`.
+

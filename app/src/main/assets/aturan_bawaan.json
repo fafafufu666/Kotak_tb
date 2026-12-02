@@ -75,8 +75,8 @@
     }
   ],
   "notifikasi": {
-    "pasien_jam_minum": "Sudah waktunya. Buka kotak, ya.",
+    "pasien_jam_minum": "Sudah waktunya. Ambil obatmu dari kotak, ya.",
     "pasien_hari_rawan": "Ada pesan untukmu hari ini. Buka aplikasi untuk membacanya.",
-    "pmo_eskalasi": "Pasien yang kamu dampingi belum membuka kotak beberapa hari. Coba sapa dan tanyakan kabarnya."
+    "pmo_eskalasi": "Pasien yang kamu dampingi belum mengambil obat dari kotak beberapa hari. Coba sapa dan tanyakan kabarnya."
   }
 }

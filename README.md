@@ -1,13 +1,15 @@
 # Tuntas — connected TB medicine box
 
 Android app, ESP32 firmware and a Node relay for a TB medicine box prototype (see
-[`PRD.md`](PRD.md)). The box records every lid opening, even with no phone nearby, and rings at
-the dose time. The patient's phone stores each opening, works out each dose's status, the
+[`PRD.md`](PRD.md)). The box is an upright pouch dispenser (`hardware/dispenser`): at the dose
+time it rings, gives one pouch after the patient's fingerprint and a hand under the sensor, and
+records the dose when the pouch is lifted off the tray, even with no phone nearby. The patient's
+phone stores each dose taken from the box, works out each dose's status, the
 vulnerable days and missed doses from the rules file, and sends an ESKALASI (missed doses) and a
 daily summary to the relay. The relay alerts the patient's PMO in the app or in a web page.
 
 ```
-medicine box ──BLE (protocol v2)──▶ patient's phone ──HTTP──▶ relay (laptop / Pi) ──live stream / push──▶ PMO
+medicine box ──BLE (protocol v3)──▶ patient's phone ──HTTP──▶ relay (laptop / Pi) ──live stream / push──▶ PMO
 ```
 
 The repo is a fork of a fall-detection bracelet project. The bracelet code has been removed from
@@ -18,7 +20,7 @@ the app; the old bracelet firmware and the v1 protocol are still in the repo for
 
 | Part | Stack |
 |---|---|
-| Medicine box | ESP32 DevKit (ESP32-WROOM-32), reed switch or Hall sensor, active buzzer, on-board LED; Arduino (esp32 core 3.x), NimBLE-Arduino 2.x |
+| Medicine box | Upright pouch dispenser ([`hardware/dispenser`](hardware/dispenser/README.md)): ESP32 DevKit (ESP32-WROOM-32), 28BYJ-48 roller, fingerprint sensor, hand sensor, IR beam, tray sensor, buzzer, light bar; Arduino (esp32 core 3.x), NimBLE-Arduino 2.x |
 | Phone app | Kotlin, Jetpack Compose / Material 3, Room, DataStore, Firebase Cloud Messaging (optional); Gradle 9 wrapper, AGP 9.1, min SDK 26, target 36 |
 | Relay | Node 22 (built-in SQLite, HTTP, Server-Sent Events), optional `firebase-admin`; runs on a laptop for the demo or under systemd on a Raspberry Pi |
 
@@ -30,7 +32,7 @@ the app; the old bracelet firmware and the v1 protocol are still in the repo for
 | [`app/`](app/README.md) | Android app module, one app for both the patient and the PMO |
 | ↳ [`app/src/main/java/com/fallbracelet/`](app/src/main/java/com/fallbracelet/README.md) | App source: managers and packages below |
 | ↳ [`adherence/`](app/src/main/java/com/fallbracelet/adherence/README.md) | Medication rules (PRD section 7), rules file reader |
-| ↳ [`kotak/`](app/src/main/java/com/fallbracelet/kotak/README.md) | The medicine box: protocol v2, the BLE link, the simulated ESP32 |
+| ↳ [`kotak/`](app/src/main/java/com/fallbracelet/kotak/README.md) | The medicine box: protocol v3, the BLE link, the simulated ESP32 |
 | ↳ [`ble/`](app/src/main/java/com/fallbracelet/ble/README.md) | BLE scanner for box pairing |
 | ↳ [`data/`](app/src/main/java/com/fallbracelet/data/README.md) | Settings and the patient database `pasien.db` |
 | ↳ [`relay/`](app/src/main/java/com/fallbracelet/relay/README.md) | HTTP client for the relay, relay discovery |
@@ -38,7 +40,7 @@ the app; the old bracelet firmware and the v1 protocol are still in the repo for
 | ↳ [`ui/`](app/src/main/java/com/fallbracelet/ui/README.md) | Activity, view model, Compose screens (`pasien/`, `pmo/`) |
 | [`hardware/dispenser/`](hardware/dispenser/README.md) | 3D-printable upright dispenser after the concept image: a roller feeds one dose pouch from a locked stack into an open alcove (STL + Python source) |
 | [`firmware/`](firmware/README.md) | Arduino sketches |
-| ↳ [`kotak_obat/`](firmware/kotak_obat/README.md) | The medicine box firmware (ESP32 DevKit, protocol v2); pins in `config.h`, wiring in its README |
+| ↳ [`kotak_obat/`](firmware/kotak_obat/README.md) | The pouch dispenser firmware (ESP32 DevKit, protocol v3); pins in `config.h`, wiring and bench commands in its README |
 | [`relay/`](relay/README.md) | Node relay, the PMO web page, API |
 | [`PROTOCOL.md`](PROTOCOL.md) | The BLE contract between the box and the app (v2), and the old bracelet one (v1) |
 | [`docs/`](docs/) | Status, development log and test results (Indonesian) |

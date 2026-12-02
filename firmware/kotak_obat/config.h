@@ -1,27 +1,28 @@
-// Medicine box firmware: everything that depends on the hardware is here.
+// Pouch dispenser firmware: everything that depends on the hardware is here.
 //
 // Pins and options can be changed in two ways:
 //   1. edit the defaults below, or
 //   2. leave this file alone and pass them when compiling, e.g. (one line)
 //        arduino-cli compile --fqbn esp32:esp32:esp32 --build-property
-//          "build.extra_flags=-DPIN_LID=25 -DPIN_BUZZER=33" firmware/kotak_obat
+//          "build.extra_flags=-DPIN_TRAY=25 -DPIN_BUZZER=33" firmware/kotak_obat
 // Any pin set to -1 is not used (e.g. no LED fitted).
 //
 // The box is an ESP32 DevKit (ESP32-WROOM-32, CP2102 USB-serial, 30 or 38 pins). Its defaults are
 // below; compiling for an ESP32-C3 (--fqbn esp32:esp32:esp32c3) picks the Super Mini defaults
 // instead. On the classic ESP32 avoid GPIO6-11 (the flash chip), GPIO1/3 (the USB serial log),
-// the strapping pins GPIO0, 2, 5, 12 and 15 for the lid sensor, and GPIO34-39 for outputs (input
-// only, no internal pull-up).
+// the strapping pins GPIO0, 2, 5, 12 and 15 for inputs, and GPIO34-39 for outputs (input only,
+// no internal pull-up).
 #pragma once
 #include <sdkconfig.h>  // CONFIG_IDF_TARGET_*
 
 // --- Pins --------------------------------------------------------------------------------------
+//
+// The pouch dispenser (hardware/dispenser). Parts not listed here (fingerprint sensor on UART,
+// VL53L0X hand sensor on I2C, ILI9341 display, WS2812 light bar) have no driver yet: the serial
+// bench commands stand in for the fingerprint and the hand, and the LED stands in for the light bar.
 
 #if CONFIG_IDF_TARGET_ESP32C3
 // ESP32-C3 Super Mini (not used for the box any more; kept so the sketch still builds for it)
-#ifndef PIN_LID
-#define PIN_LID 3
-#endif
 #ifndef PIN_BUZZER
 #define PIN_BUZZER 4
 #endif
@@ -33,36 +34,49 @@
 #endif
 #else
 // ESP32 DevKit
-#ifndef PIN_LID
-#define PIN_LID 27           // reed switch (NO) to GND, or an A3144 Hall sensor output
-#endif
 #ifndef PIN_BUZZER
 #define PIN_BUZZER 26        // active 3 V buzzer (+ to the pin, - to GND; through an NPN if it draws > 20 mA)
 #endif
 #ifndef PIN_LED
-#define PIN_LED 2            // the DevKit's on-board blue LED, lights on HIGH
+#define PIN_LED 2            // the DevKit's on-board blue LED, lights on HIGH (stands in for the light bar)
 #endif
 #ifndef LED_ACTIVE_LEVEL
 #define LED_ACTIVE_LEVEL HIGH
 #endif
 #endif
+// Not fitted by default (-1): set them when the parts are wired. Suggested DevKit pins in brackets.
+#ifndef PIN_BEAM
+#define PIN_BEAM -1          // IR receiver across the alcove [GPIO27]: reads BEAM_BROKEN_LEVEL while a pouch is in the beam
+#endif
+#ifndef PIN_TRAY
+#define PIN_TRAY -1          // TCRT5000 module DO under the tray [GPIO25]: reads TRAY_FULL_LEVEL while a pouch lies on it
+#endif
+#ifndef PIN_COMPLAINT
+#define PIN_COMPLAINT -1     // 12 mm push button to GND [GPIO32], internal pull-up
+#endif
+#ifndef PIN_USB_SENSE
+#define PIN_USB_SENSE -1     // USB 5 V through a 1:2 divider [GPIO35]: LOW = running on the battery
+#endif
+#ifndef PIN_MOTOR1           // ULN2003 IN1-IN4 for the 28BYJ-48 [GPIO16, 17, 18, 19]
+#define PIN_MOTOR1 -1
+#define PIN_MOTOR2 -1
+#define PIN_MOTOR3 -1
+#define PIN_MOTOR4 -1
+#endif
 #ifndef PIN_BATTERY
-#define PIN_BATTERY -1       // ADC pin on a 1:2 divider from the LiPo (GPIO34 on the DevKit), -1 = USB power only
+#define PIN_BATTERY -1       // ADC pin on a 1:2 divider from the cell (GPIO34 on the DevKit), -1 = USB power only
 #endif
 
 // --- Polarity ------------------------------------------------------------------------------------
 
-// The lid sensor reads this level while the lid is OPEN. A reed switch to GND with the pull-up
-// below, or an A3144 Hall sensor, pulls the pin LOW while the magnet is near (lid closed), so
-// "open" is HIGH. Flip it if the magnet sits so that it is near only while the lid is open.
-#ifndef LID_OPEN_LEVEL
-#define LID_OPEN_LEVEL HIGH
+#ifndef BEAM_BROKEN_LEVEL
+#define BEAM_BROKEN_LEVEL HIGH   // a receiver module usually pulls LOW while it sees the IR LED
 #endif
-#ifndef LID_PULLUP
-#define LID_PULLUP 1         // 1: internal pull-up on PIN_LID (reed switch / open-collector Hall)
+#ifndef TRAY_FULL_LEVEL
+#define TRAY_FULL_LEVEL LOW      // TCRT5000 modules pull DO LOW while something reflects
 #endif
-#ifndef LID_DEBOUNCE_MS
-#define LID_DEBOUNCE_MS 50   // PRD F1: >= 50 ms
+#ifndef INPUT_DEBOUNCE_MS
+#define INPUT_DEBOUNCE_MS 50
 #endif
 
 #ifndef BUZZER_ACTIVE_LEVEL
@@ -87,7 +101,9 @@
 #define EVENT_QUEUE_MAX 64             // events kept in flash while the phone is away
 #define FIND_MS 3000                   // FIND buzzes this long
 #define STATUS_EVERY_MS 30000          // STATUS is also pushed this often while connected
-#define SEND_LID_CLOSE 1               // 1: queue LID_CLOSE too (optional in PRD 5.3)
+#define READY_MS 60000                 // an accepted fingerprint waits this long for a hand
+#define MOTOR_TIMEOUT_MS 8000          // the roller runs this long at most; no pouch through the beam = JAM
+#define MOTOR_STEP_MS 3                // 28BYJ-48 half-step interval (~10 rpm at the output)
 
 // --- BLE ---------------------------------------------------------------------------------------
 
@@ -101,8 +117,7 @@
 #ifndef LOG_SERIAL
 #define LOG_SERIAL 1
 #endif
-// 1: typing "buka", "tutup" or "sensor" on the serial port opens / closes the lid by hand or goes
-// back to the sensor, for testing the box before the lid sensor is wired.
+// 1: bench commands on the serial port stand in for the sensors that aren't wired (type "bantuan").
 #ifndef SERIAL_COMMANDS
 #define SERIAL_COMMANDS 1
 #endif

@@ -44,6 +44,10 @@ enum class JenisPeringatan(val penting: Boolean) {
     LISTRIK_PADAM(true),
     LISTRIK_KEMBALI(false),
     DI_LUAR_PENGOBATAN(true),
+    /** The box answered the fingerprint with nothing: today's pouch already taken, or too early. */
+    TIDAK_DIBERI(true),
+    /** A real box is paired: the simulation can't record a dose. */
+    KOTAK_ASLI(true),
 }
 
 /** One alert: what, when (seconds of simulation time) and a value for the text (count, time, …). */
@@ -73,7 +77,7 @@ data class PotretSim(
 enum class EfekSim {
     /** Move the virtual clock to the dose time and ring the box. */
     JAM_MINUM,
-    /** The pouch was taken: record the dose like a box opening, stop the buzzer. */
+    /** The pouch was lifted off the tray: the box sends DOSE_TAKEN; wait until the app has it. */
     CATAT_DIMINUM,
     /** Move the virtual clock past the missed limit, stop the buzzer. */
     LEWATI_DOSIS,
@@ -195,6 +199,18 @@ class SimulasiKotak(sisaAwal: Int = SISA_AWAL) {
     }
 
     fun keluhan() = tambah(JenisPeringatan.KELUHAN)
+
+    /** The box gave nothing for the patient's fingerprint: back to waiting. */
+    fun tidakDiberi() {
+        if (fase != FaseSim.ALARM) return
+        tambah(JenisPeringatan.TIDAK_DIBERI)
+        ke(FaseSim.SIAGA)
+    }
+
+    /** Pouches as the box counts them (it keeps the count across app restarts). */
+    fun setSisa(n: Int) {
+        if (fase != FaseSim.MENGELUARKAN && fase != FaseSim.MACET) sisa = n.coerceIn(0, KAPASITAS)
+    }
 
     fun setListrikPadam(ya: Boolean) {
         if (ya == listrikPadam) return

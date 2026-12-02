@@ -1,4 +1,5 @@
-// Flash (NVS): the event queue, the event counter and the dose settings survive a power cut
+// Flash (NVS): the event queue, the event counter, the dose settings, the pouch count and when
+// today's pouch was taken survive a power cut
 // (PRD F2). Same rules as the app's simulated box (kotak/KotakSimulasi.kt).
 #pragma once
 #include <stdint.h>
@@ -17,7 +18,13 @@ void begin();
 DoseSettings& dose();
 void saveDose();
 // Queues an event stamped with [unixTime] (0 = clock not set); returns its seq.
-uint32_t push(uint8_t type, uint8_t batteryPct, uint32_t unixTime, uint16_t minutesOpen, bool duringAlarm);
+uint32_t push(uint8_t type, uint8_t batteryPct, uint32_t unixTime, uint16_t value, bool duringAlarm, uint8_t pouchesLeft);
+// Pouches in the cartridge (POUCHES_UNKNOWN until the first refill) and the Unix time the last
+// pouch was taken (0 = never).
+uint8_t pouches();
+void setPouches(uint8_t n);
+uint32_t lastTaken();
+void setLastTaken(uint32_t unixTime);
 const EventPacket* front();     // oldest waiting event, or nullptr
 bool ack(uint32_t seq);         // drops the oldest if it has this seq
 uint16_t queued();

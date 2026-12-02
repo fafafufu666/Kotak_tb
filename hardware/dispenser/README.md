@@ -89,19 +89,18 @@ the parameters at the top of `dispenser.py`:
 Print the roller and a short test piece of the gate first. Feeding by friction depends on the
 pouch material.
 
-## Firmware (not done yet)
+## Firmware
 
-The current firmware (`firmware/kotak_obat`) only has the lid sensor, the buzzer and an LED. This
-box needs, at least:
+`firmware/kotak_obat` is this box's firmware (BLE protocol v3, see `PROTOCOL.md`). The dose record is
+**DOSE_TAKEN**: the patient's fingerprint was accepted, one pouch went through the IR beam, and the
+tray sensor saw it lifted. The app counts a dose from the box only from that event.
 
-- the stepper on 4 GPIOs to the ULN2003, run until the IR beam has been broken and then cleared
-  (one pouch out), with a time limit for a jam
-- hand sensor (I²C), tray sensor, IR beam, complaint button
-- display (SPI), fingerprint sensor (UART), light bar
-- the reed switch on `PIN_LID` can still report the lid opening for refills
-
-The BLE protocol's `LID_OPEN` event could stand for "pouch taken from the tray". This needs a
-decision before the firmware is written.
+Done (compiles, not yet run on wired parts): the stepper on 4 GPIOs to the ULN2003, run until the
+IR beam has been broken and cleared, with a time limit for a jam; IR beam, tray sensor, complaint
+button, USB sense; pouch count and one pouch a day. Still to do: drivers for the fingerprint sensor
+(UART) and the hand sensor (I²C), for which serial bench commands stand in; the display (SPI) and
+the light bar (the on-board LED stands in); a switch on the cam lock to report a refill (the bench
+command `isi N` stands in).
 
 ## Changing the model
 

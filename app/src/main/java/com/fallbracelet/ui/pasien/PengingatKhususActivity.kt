@@ -131,7 +131,7 @@ private fun Isi(p: PasienManager, onSudahMinum: () -> Unit, onTunda: () -> Unit,
                 Text(stringResource(R.string.dosis_jam, Format.jam(hari.jamMinum)))
             }
             Text(
-                keadaan.terakhirDibuka?.let { stringResource(R.string.kotak_terakhir_dibuka, Format.waktu(it, zona)) }
+                keadaan.terakhirDiambil?.let { stringResource(R.string.kotak_terakhir_dibuka, Format.waktu(it, zona)) }
                     ?: stringResource(R.string.kotak_belum_dibuka),
                 color = WarnaPasien.Redup,
             )

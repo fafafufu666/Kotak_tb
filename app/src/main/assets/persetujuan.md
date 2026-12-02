@@ -1,6 +1,6 @@
 # Persetujuan penggunaan Tuntas
 
-Tuntas membantu kamu minum obat setiap hari sampai pengobatan selesai. Aplikasi ini bekerja bersama kotak obat yang mencatat setiap kali kotak dibuka, dan dapat memberi kabar kepada pendamping minum obat (PMO) yang kamu pilih sendiri. Bacalah dulu penjelasan di bawah sebelum menyetujui.
+Tuntas membantu kamu minum obat setiap hari sampai pengobatan selesai. Aplikasi ini bekerja bersama kotak obat yang memberi satu kantong obat setelah sidik jarimu dikenali dan mencatat saat kantong itu kamu ambil, dan dapat memberi kabar kepada pendamping minum obat (PMO) yang kamu pilih sendiri. Bacalah dulu penjelasan di bawah sebelum menyetujui.
 
 ## Ini masih prototipe
 
@@ -12,15 +12,17 @@ Tuntas membantu kamu minum obat setiap hari sampai pengobatan selesai. Aplikasi 
 ## Data yang disimpan di HP ini
 
 - Nama panggilan, tanggal mulai pengobatan, dan jam minum obat.
-- Waktu setiap kali kotak obat dibuka dan setiap kali kamu menekan "Saya sudah minum obat".
+- Waktu setiap kali kamu mengambil kantong obat dari kotak dan setiap kali kamu menekan "Saya sudah minum obat".
 - Pengingat yang sudah tampil dan kabar yang sudah dikirim ke PMO.
+
+Sidik jarimu didaftarkan langsung di kotak dan hanya disimpan di sensor sidik jari di dalam kotak. Kotak hanya memberi tahu HP bahwa sidik jari cocok atau tidak. Sidik jari tidak disimpan di HP dan tidak dikirim ke relay.
 
 ## Data yang dikirim ke relay dan PMO
 
 Selama alamat relay terisi di Pengaturan, data berikut dikirim ke relay, yaitu komputer penghubung yang dikelola pembuat prototipe. PMO yang kamu tautkan lewat kode undangan dapat melihatnya. Selain PMO, hanya pengelola relay yang dapat membukanya.
 
 - nama panggilanmu, hari ke berapa pengobatanmu, dan status minum obat 7 hari terakhir beserta jam tercatatnya;
-- waktu terakhir kotak dibuka;
+- waktu terakhir kamu mengambil kantong obat dari kotak;
 - kabar bila dosis terlewat beberapa kali berturut-turut, dan apakah hari itu termasuk hari yang perlu perhatian lebih;
 - apakah mode bepergian sedang aktif;
 - apakah HP-mu masih tersambung ke relay.

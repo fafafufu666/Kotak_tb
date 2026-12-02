@@ -5,13 +5,13 @@ import java.nio.ByteOrder
 import java.util.UUID
 
 /**
- * The medicine box's BLE contract, protocol version 2: mirror of
+ * The pouch dispenser's BLE contract, protocol version 3: mirror of
  * `firmware/kotak_obat/ble_protocol.h` (see PROTOCOL.md). The phone side parses STATUS, EVENT and
  * CONFIG and builds ACK, TIME, CONFIG and COMMAND; the box side (`buat*` and `baca*` for what the
  * phone writes) is what the firmware does, used by [KotakSimulasi] and the tests.
  */
 object KotakProtokol {
-    const val VERSI = 2
+    const val VERSI = 3
     const val AWALAN_NAMA = "Kotak"
 
     val LAYANAN: UUID = uuid(1)
@@ -34,6 +34,8 @@ object KotakProtokol {
 
     /** Battery % on a box without a battery (USB power). */
     const val TANPA_BATERAI = 0xFF
+    /** Pouches left: not counted yet (the cartridge was never refilled through the box). */
+    const val KANTONG_TIDAK_DIKETAHUI = 0xFF
     const val JAM_BELUM_DISETEL = 0xFF
     const val ALARM_MENIT_MIN = 1
     const val ALARM_MENIT_MAKS = 60
@@ -41,6 +43,7 @@ object KotakProtokol {
     const val FLAG_JAM_DISETEL = 0x01
     const val FLAG_BATERAI_LEMAH = 0x02
     const val FLAG_CONFIG_DISETEL = 0x04
+    const val FLAG_PAKAI_BATERAI = 0x08
 
     private fun le(n: Int) = ByteBuffer.allocate(n).order(ByteOrder.LITTLE_ENDIAN)
     private fun le(b: ByteArray) = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
@@ -56,10 +59,11 @@ object KotakProtokol {
             keadaan = KeadaanKotak.dari(u8(b, 0)),
             bateraiPersen = u8(b, 1).takeIf { it != TANPA_BATERAI },
             bateraiMv = buf.getShort(2).toInt() and 0xFFFF,
-            tutupTerbuka = u8(b, 4) == 1,
+            sisaKantong = u8(b, 4).takeIf { it != KANTONG_TIDAK_DIKETAHUI },
             jamDisetel = flags and FLAG_JAM_DISETEL != 0,
             bateraiLemah = flags and FLAG_BATERAI_LEMAH != 0,
             configDisetel = flags and FLAG_CONFIG_DISETEL != 0,
+            pakaiBaterai = flags and FLAG_PAKAI_BATERAI != 0,
             antrean = buf.getShort(6).toInt() and 0xFFFF,
             uptimeDetik = buf.getInt(8).toLong() and 0xFFFFFFFFL,
         )
@@ -73,8 +77,9 @@ object KotakProtokol {
             jenis = JenisKejadianKotak.dari(u8(b, 4)),
             bateraiPersen = u8(b, 5).takeIf { it != TANPA_BATERAI },
             epochDetik = buf.getInt(6).toLong() and 0xFFFFFFFFL,
-            menitTerbuka = buf.getShort(10).toInt() and 0xFFFF,
+            nilai = buf.getShort(10).toInt() and 0xFFFF,
             saatAlarm = u8(b, 12) == 1,
+            sisaKantong = u8(b, 13).takeIf { it != KANTONG_TIDAK_DIKETAHUI },
         )
     }
 
@@ -107,11 +112,12 @@ object KotakProtokol {
         if (s.jamDisetel) flags = flags or FLAG_JAM_DISETEL
         if (s.bateraiLemah) flags = flags or FLAG_BATERAI_LEMAH
         if (s.configDisetel) flags = flags or FLAG_CONFIG_DISETEL
+        if (s.pakaiBaterai) flags = flags or FLAG_PAKAI_BATERAI
         return le(UKURAN_STATUS)
             .put(s.keadaan.kode.toByte())
             .put((s.bateraiPersen ?: TANPA_BATERAI).toByte())
             .putShort(s.bateraiMv.toShort())
-            .put(if (s.tutupTerbuka) 1 else 0)
+            .put((s.sisaKantong?.coerceIn(0, 254) ?: KANTONG_TIDAK_DIKETAHUI).toByte())
             .put(flags.toByte())
             .putShort(s.antrean.coerceAtMost(0xFFFF).toShort())
             .putInt(s.uptimeDetik.toInt())
@@ -123,9 +129,10 @@ object KotakProtokol {
         .put(e.jenis.kode.toByte())
         .put((e.bateraiPersen ?: TANPA_BATERAI).toByte())
         .putInt(e.epochDetik.toInt())
-        .putShort(e.menitTerbuka.toShort())
+        .putShort(e.nilai.coerceIn(0, 0xFFFF).toShort())
         .put(if (e.saatAlarm) 1 else 0)
-        .put(0).put(0).put(0)
+        .put((e.sisaKantong?.coerceIn(0, 254) ?: KANTONG_TIDAK_DIKETAHUI).toByte())
+        .put(0).put(0)
         .array()
 
     fun buatConfig(c: ConfigKotak): ByteArray {
@@ -161,7 +168,17 @@ object KotakProtokol {
 }
 
 enum class KeadaanKotak(val kode: Int) {
-    SIAGA(0), ALARM(1), CARI(2), TIDAK_DIKENAL(-1);
+    SIAGA(0),
+    /** Dose time: buzzer and light bar, waiting for the fingerprint. */
+    ALARM(1),
+    CARI(2),
+    /** Fingerprint accepted, waiting for a hand. */
+    SIAP(3),
+    MENGELUARKAN(4),
+    /** One pouch on the tray, not taken yet. */
+    DI_BAKI(5),
+    MACET(6),
+    TIDAK_DIKENAL(-1);
 
     companion object {
         fun dari(kode: Int) = entries.firstOrNull { it.kode == kode } ?: TIDAK_DIKENAL
@@ -169,7 +186,18 @@ enum class KeadaanKotak(val kode: Int) {
 }
 
 enum class JenisKejadianKotak(val kode: Int) {
-    LID_OPEN(1), LID_CLOSE(2), BOX_ON(3), LOW_BATTERY(4), TEST(5), TIDAK_DIKENAL(-1);
+    /** The patient's pouch was lifted off the tray: the dose record. */
+    DOSE_TAKEN(1),
+    FP_REJECTED(2),
+    BOX_ON(3),
+    LOW_BATTERY(4),
+    TEST(5),
+    JAM(6),
+    /** [KejadianKotak.nilai] = pouches now in the cartridge. */
+    REFILLED(7),
+    COMPLAINT(8),
+    CARTRIDGE_EMPTY(9),
+    TIDAK_DIKENAL(-1);
 
     companion object {
         fun dari(kode: Int) = entries.firstOrNull { it.kode == kode } ?: TIDAK_DIKENAL
@@ -188,10 +216,13 @@ data class StatusKotak(
     /** Null without a battery (USB power). */
     val bateraiPersen: Int?,
     val bateraiMv: Int,
-    val tutupTerbuka: Boolean,
+    /** Pouches in the cartridge; null until the box has counted them (first refill). */
+    val sisaKantong: Int?,
     val jamDisetel: Boolean,
     val bateraiLemah: Boolean,
     val configDisetel: Boolean,
+    /** USB power lost: running on the battery. */
+    val pakaiBaterai: Boolean = false,
     /** Events waiting in the box's flash queue. */
     val antrean: Int,
     val uptimeDetik: Long,
@@ -203,10 +234,12 @@ data class KejadianKotak(
     val bateraiPersen: Int?,
     /** 0 when the box's clock wasn't set yet. */
     val epochDetik: Long,
-    /** LID_CLOSE only. */
-    val menitTerbuka: Int = 0,
-    /** LID_OPEN: the dose reminder was ringing. */
+    /** DOSE_TAKEN: seconds the pouch waited on the tray; REFILLED: pouches loaded; else 0. */
+    val nilai: Int = 0,
+    /** DOSE_TAKEN: the dose reminder was ringing. */
     val saatAlarm: Boolean = false,
+    /** Pouches left after the event; null if not counted. */
+    val sisaKantong: Int? = null,
 )
 
 data class ConfigKotak(
@@ -214,7 +247,7 @@ data class ConfigKotak(
     val jam: Int?,
     val menit: Int,
     val durasiAlarmMenit: Int,
-    /** The dose window opens this long before the dose time; an opening from then on cancels that day's alarm. */
+    /** The dose window opens this long before the dose time: from then on the box gives that day's pouch. */
     val jendelaAwalMenit: Int = 0,
     val versi: Int = KotakProtokol.VERSI,
     val nama: String = "",

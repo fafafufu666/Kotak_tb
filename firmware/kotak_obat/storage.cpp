@@ -13,6 +13,8 @@ DoseSettings current;
 EventPacket queue[EVENT_QUEUE_MAX];
 uint16_t count = 0;
 uint32_t nextSeq = 0;
+uint8_t pouchCount = POUCHES_UNKNOWN;
+uint32_t takenAt = 0;
 
 void saveQueue() {
   if (count) prefs.putBytes("queue", queue, count * sizeof(EventPacket));
@@ -33,6 +35,19 @@ void begin() {
   count = prefs.getUShort("queued", 0);
   if (count > EVENT_QUEUE_MAX) count = 0;
   if (count) prefs.getBytes("queue", queue, count * sizeof(EventPacket));
+  pouchCount = prefs.getUChar("pouches", POUCHES_UNKNOWN);
+  takenAt = prefs.getUInt("taken", 0);
+}
+
+uint8_t pouches() { return pouchCount; }
+void setPouches(uint8_t n) {
+  pouchCount = n;
+  prefs.putUChar("pouches", n);
+}
+uint32_t lastTaken() { return takenAt; }
+void setLastTaken(uint32_t unixTime) {
+  takenAt = unixTime;
+  prefs.putUInt("taken", unixTime);
 }
 
 DoseSettings& dose() { return current; }
@@ -44,7 +59,7 @@ void saveDose() {
   prefs.putUChar("early", current.earlyMinutes);
 }
 
-uint32_t push(uint8_t type, uint8_t batteryPct, uint32_t unixTime, uint16_t minutesOpen, bool duringAlarm) {
+uint32_t push(uint8_t type, uint8_t batteryPct, uint32_t unixTime, uint16_t value, bool duringAlarm, uint8_t pouchesLeft) {
   // The phone stores each (box, seq) once, so a wiped box must not reuse old numbers: fresh
   // storage starts at a random point, never 1. Picked here because esp_random() is only truly
   // random once the radio is on.
@@ -59,8 +74,9 @@ uint32_t push(uint8_t type, uint8_t batteryPct, uint32_t unixTime, uint16_t minu
   e.type = type;
   e.batteryPct = batteryPct;
   e.unixTime = unixTime;
-  e.minutesOpen = minutesOpen;
+  e.value = value;
   e.duringAlarm = duringAlarm ? 1 : 0;
+  e.pouchesLeft = pouchesLeft;
   prefs.putUInt("seq", nextSeq);
   saveQueue();
   return e.seq;
