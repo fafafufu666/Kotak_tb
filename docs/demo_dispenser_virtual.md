@@ -43,6 +43,27 @@ halaman /dispenser (HP/tablet kedua) --sensor--> relay (laptop :8787) --> APK (t
 8. Sesudah latihan: **Atur ulang demo** di halaman (dispenser siaga, kartrid 12, kantong hari ini
    dilupakan bila mode demo aktif) dan **Atur ulang demo** di tablet.
 
+## Tampilan 3D (model CAD)
+
+Badan dispenser di halaman adalah model CAD `hardware/dispenser/step/assembled.step` (pilihan pemilik
+proyek 05-12-2026: CAD apa adanya). Fitur poster yang tidak ada di CAD diberi label "belum dibuat".
+Three.js dan model disajikan relay dari `/dispenser/aset/`, jadi tetap tanpa internet. Halaman ini
+butuh WebGL; di HP lama gerakannya bisa patah-patah, jadi coba dulu di perangkat yang akan dipakai.
+
+- **Kamera** (kiri atas, atau tombol 1–6): 3/4 depan, samping kanan, atas, belakang (USB-C), ceruk dan
+  baki, potongan A–A. AZ/EL menunjukkan sudut kamera. Seret untuk orbit, dua jari/klik kanan untuk
+  geser, cubit/gulir untuk zoom, klik ganda untuk fokus.
+- **Inspect**: *Potongan A–A* memotong badan di x = 0 sehingga tumpukan kantong, roller, sinar IR, dan
+  ESP32 terlihat dari kanan (gambar poster juga berupa potongan); *Hotspots* dan *Label & ukuran*
+  (ukuran dari kotak batas CAD); *Follow-cam* memindahkan kamera ke potongan samping saat kantong keluar.
+- **Data teknis** (kanan): isi kartrid, dosis tercatat (dari aplikasi), detik kantong di baki, keadaan
+  dispenser, dan spesifikasi dari CAD. Massa PLA dan waktu cetak belum dihitung.
+- **Siklus satu dosis** (bawah): strip fase (jam minum → sidik jari → tangan → roller → sinar IR →
+  baki → diambil) dan penanda posisi kantong. Tombol ▶ menjalankan satu dosis berurutan; **Slow-Mo**
+  memperlambat gerakan di halaman (jeda sinar IR ikut diperpanjang).
+- Tumpukan di poros menampilkan isi kartrid dari aplikasi (paling banyak 15). Model CAD menggambar 10
+  kantong, README hardware menyebut ±15, demo memakai 12: kapasitas belum diputuskan.
+
 ## Agar tablet tetap bekerja saat layar dimatikan
 
 Selama dispenser virtual aktif, aplikasi menjalankan layanan latar ("Dispenser virtual (simulasi)

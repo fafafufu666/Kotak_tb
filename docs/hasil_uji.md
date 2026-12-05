@@ -162,3 +162,16 @@ aplikasi. Yang diuji di sini hanya perangkat lunaknya, di cloud.
 - Tablet dengan layar mati: layanan latar, wake lock, dan WiFi lock di HyperOS.
 - Bunyi WebAudio di HP/tablet kedua (headless Chrome tidak memutar suara).
 - Halaman di HP kedua lewat WiFi (uji hanya di satu mesin, 127.0.0.1).
+
+## Uji virtual: dispenser virtual tampilan CAD ("ronde 1") — 05-12-2026
+
+**Uji virtual di cloud, bukan di tablet.** Cabang `dispenser-virtual-3d`. Halaman `/dispenser` diganti
+penampil Three.js dengan model CAD `assembled.step`; jalur relay dan APK tidak diubah.
+
+| Bagian | Hasil |
+|---|---|
+| Tes relay (`npm test`) | Lulus, termasuk rute `/dispenser/aset/` (hanya nama terdaftar, `model.bin` cocok dengan `parts.json`) |
+| Halaman di Chrome headless + aplikasi tiruan (`relay/uji/uji_halaman.py`, `relay/uji/apk_tiruan.mjs`; bukan APK) | 16 dari 16 lulus: pasangan dan chip APK, model termuat, meter kartrid dari aplikasi, spesifikasi dari CAD (130,0 × 130,0 × 212,0 mm), strip fase, satu dosis lewat tombol ▶ sampai dosis tercatat naik dan kartrid turun, Follow-cam masuk dan kembali, label hotspot di potongan, sidik jari lain, roller macet, kartrid kosong, listrik padam, Slow-Mo, tampilan HP 400 px, 0 galat JavaScript |
+| Kecepatan gambar | ± 5 fps di Chrome headless dengan render perangkat lunak; di perangkat ber-GPU belum diukur |
+
+Belum: APK asli di tablet bersama halaman ini, dan kelancaran WebGL di HP/tablet kedua yang akan dipakai.

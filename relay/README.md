@@ -20,7 +20,7 @@ one package is `firebase-admin`. Without it, or without the key, the relay runs 
 | `push.mjs` | FCM push: high-priority data messages for ESKALASI and re-sends (and the legacy FALL/SOS), normal for the rest; drops tokens FCM rejects for good |
 | `web/index.html` | The PMO page in a browser (Indonesian), served at `/` and `/caregiver` (see below); a single self-contained page |
 | `dispenser.mjs` | Virtual dispenser for demos: pairing code, the page's and the app's SSE streams, sensor words page → app, state and sounds app → page (see below) |
-| `web/dispenser.html` | The virtual dispenser page at `/dispenser`: the dispenser's body in 3D (Canvas 2D, no CDN, no WebGL), labelled DISPENSER VIRTUAL / SIMULASI, with the demo guide |
+| `web/dispenser.html` | The virtual dispenser page at `/dispenser`: the dispenser's body in 3D from the CAD model (Three.js/WebGL, loaded from `web/aset/`, no CDN), in the style of an inspection viewer (camera presets, cutaway, hotspots, follow-cam, technical data, dose-cycle strip, slow-mo), labelled DISPENSER VIRTUAL / SIMULASI, with the demo guide |
 | `web/aset/` | Files that page can load from `/dispenser/aset/<file>`: Three.js r170 (`three.module.min.js`, `OrbitControls.js`, `RoomEnvironment.js`, MIT, see `three.LICENSE`) and the CAD model as meshes (`model.bin` + `parts.json`, made from `hardware/dispenser/step/assembled.step` by `hardware/dispenser/export_web.mjs`). Only the listed names are served |
 | `test.mjs` | End-to-end test: starts `server.mjs` on port 18787 with a throwaway database and drives the API |
 | `package.json` / `package-lock.json` | Node ≥ 22, `npm start` / `npm test`, the `firebase-admin` dependency |
