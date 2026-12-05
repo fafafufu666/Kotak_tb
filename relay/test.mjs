@@ -217,6 +217,16 @@ try {
     const html = await fetch(base + '/dispenser');
     assert.equal(html.status, 200);
     assert.match(await html.text(), /DISPENSER VIRTUAL \/ SIMULASI/, 'virtual dispenser page served, with its label');
+    const three = await fetch(base + '/dispenser/aset/three.module.min.js');
+    assert.equal(three.status, 200, 'Three.js served by the relay (no internet needed)');
+    assert.match(three.headers.get('content-type'), /javascript/);
+    const parts = await (await fetch(base + '/dispenser/aset/parts.json')).json();
+    assert.equal(parts.source, 'assembled.step', 'CAD manifest served');
+    const bin = await (await fetch(base + '/dispenser/aset/model.bin')).arrayBuffer();
+    const last = parts.parts.at(-1).index;
+    assert.equal(bin.byteLength, last.offset + last.length * 4, 'model.bin matches its manifest');
+    assert.equal((await fetch(base + '/dispenser/aset/..%2Fserver.mjs')).status, 404, 'only the listed files');
+    assert.equal((await fetch(base + '/dispenser/aset/dispenser.html')).status, 404);
 
     const pasien = (await api('POST', '/v1/wearers', null, { name: 'Budi' })).json;
     assert.equal((await api('POST', '/v1/dispenser/kode')).status, 401, 'a code needs the patient token');

@@ -20,6 +20,15 @@ import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const PAGE = new URL('./web/dispenser.html', import.meta.url);
+// Files the page loads, served from web/aset so the demo needs no internet: Three.js (r170) and the
+// CAD model converted from hardware/dispenser/step/assembled.step (hardware/dispenser/export_web.mjs).
+const ASET = {
+  'three.module.min.js': 'text/javascript; charset=utf-8',
+  'OrbitControls.js': 'text/javascript; charset=utf-8',
+  'RoomEnvironment.js': 'text/javascript; charset=utf-8',
+  'model.bin': 'application/octet-stream',
+  'parts.json': 'application/json; charset=utf-8',
+};
 const CODE_TTL_MS = 10 * 60_000;
 const KEEPALIVE_MS = 25_000;
 
@@ -76,8 +85,16 @@ export function dispenserRoutes({ db, HttpError, body, wearerAuth, sha, newToken
     res.end(readFileSync(PAGE));
   }
 
+  function aset(req, p, res) {
+    const type = Object.hasOwn(ASET, p.file) ? ASET[p.file] : null;
+    if (!type) throw new HttpError(404, 'not found');
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'public, max-age=3600' });
+    res.end(readFileSync(new URL(`./web/aset/${p.file}`, import.meta.url)));
+  }
+
   return {
     'GET /dispenser': page,
+    'GET /dispenser/aset/:file': aset,
 
     /** The app asks for a pairing code to show on its screen. */
     'POST /v1/dispenser/kode': (req) => {
