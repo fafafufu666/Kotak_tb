@@ -70,6 +70,14 @@ jobs:
       - name: Build APK debug
         run: ./gradlew :app:assembleDebug --stacktrace
 
+      # Versi satu tablet: halaman dispenser 3D dan asetnya harus ikut di dalam APK.
+      - name: Cek halaman dispenser di dalam APK
+        run: |
+          unzip -l app/build/outputs/apk/debug/*.apk | grep "assets/dispenser/" | tee -a "$GITHUB_STEP_SUMMARY"
+          for f in dispenser.html aset/three.module.min.js aset/model.bin aset/parts.json aset/OrbitControls.js aset/RoomEnvironment.js; do
+            unzip -l app/build/outputs/apk/debug/*.apk | grep -q "assets/dispenser/$f" || { echo "Tidak ada di APK: $f"; exit 1; }
+          done
+
       - name: Unggah APK
         uses: actions/upload-artifact@v4
         with:
