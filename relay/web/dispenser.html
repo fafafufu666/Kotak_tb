@@ -131,6 +131,9 @@ code{background:#eef2f5;border-radius:4px;padding:0 4px}
   .wadahPanel{display:flex;flex-direction:column}
   .strip div{font-size:0;padding-bottom:0}
 }
+  /* Di dalam aplikasi: bagian khusus relay disembunyikan. */
+  .dalam-apk .hanya-relay { display: none !important; }
+  body:not(.dalam-apk) .hanya-apk { display: none !important; }
 </style>
 <script type="importmap">{"imports":{"three":"/dispenser/aset/three.module.min.js"}}</script>
 </head>
@@ -236,6 +239,7 @@ code{background:#eef2f5;border-radius:4px;padding:0 4px}
     <div class="kartu">
       <details id="petunjuk">
         <summary>Petunjuk demo</summary>
+        <p class="hanya-apk">Versi satu tablet: halaman ini berjalan di dalam aplikasi dan tersambung langsung ke kotak simulasi, tanpa laptop, relay, atau WiFi. Kembali ke aplikasi dengan tombol Kembali. Langkah 1–3 di bawah hanya untuk versi dua perangkat.</p>
         <ol>
           <li>Laptop menjalankan relay (<code>cd relay && npm start</code>). Laptop, tablet pasien, dan perangkat halaman ini di <b>satu WiFi</b> (atau hotspot HP); port 8787 dibuka di firewall laptop.</li>
           <li>Di tablet pasien: Pengaturan → Relay → <i>Cari relay di WiFi ini</i>. Lalu kartu <b>Dispenser virtual</b> → nyalakan → <i>Buat kode pasangan</i>.</li>
@@ -263,7 +267,7 @@ code{background:#eef2f5;border-radius:4px;padding:0 4px}
         <summary>Catatan kejadian (halaman ini)</summary>
         <div class="log" id="log"></div>
       </details>
-      <p style="margin:8px 0 0"><button id="bLepas" class="bahaya">Lupakan pasangan di perangkat ini</button></p>
+      <p class="hanya-relay" style="margin:8px 0 0"><button id="bLepas" class="bahaya">Lupakan pasangan di perangkat ini</button></p>
     </div>
 </main>
 
@@ -292,6 +296,9 @@ import { RoomEnvironment } from '/dispenser/aset/RoomEnvironment.js';
 // Keadaan halaman
 // ------------------------------------------------------------------------------------------
 const $ = (id) => document.getElementById(id);
+// Di dalam aplikasi (DispenserLokalActivity): jembatan langsung ke kotak simulasi, tanpa relay.
+const APK = window.TuntasApk || null;
+if (APK) document.body.classList.add('dalam-apk');
 const S = {
   token: localStorage.getItem('tuntas_dispenser_token'),
   nama: '', relay: false, apk: false, k: null, kDiterima: 0,
@@ -323,6 +330,15 @@ async function api(method, path, body) {
 
 let es = null;
 async function mulai() {
+  if (APK) {
+    const h = JSON.parse(APK.siap());
+    S.nama = h.nama; S.relay = true; S.apk = true;
+    if (h.keadaan) terima(h.keadaan);
+    catat('di dalam aplikasi: tersambung langsung ke kotak simulasi');
+    pesan('Tersambung langsung ke kotak simulasi di aplikasi ini.', 'ok');
+    tampilChip(); tampil();
+    return;
+  }
   if (!S.token) { $('pasang').classList.remove('hide'); $('kode').focus(); return; }
   try {
     const r = await api('GET', '/v1/dispenser/saya');
@@ -384,6 +400,11 @@ $('bLepas').onclick = lupakan;
 /** Satu kata sensor ke kotak simulasi di aplikasi (kata yang sama dengan perintah serial firmware). */
 async function sensor(perintah) {
   catat('sensor: ' + perintah);
+  if (APK) {
+    const id = APK.sensor(perintah);
+    S.menunggu = { id, perintah };
+    return id;
+  }
   try {
     const r = await api('POST', '/v1/dispenser/sensor', { perintah });
     S.apk = r.apkTersambung; tampilChip();
@@ -511,8 +532,11 @@ $('tMacet').onchange = (e) => { S.macetBerikut = e.target.checked; };
 // ------------------------------------------------------------------------------------------
 function tampilChip() {
   const c = (id, t, cls) => { const e = $(id); e.textContent = t; e.className = 'chip ' + cls; };
-  c('cRelay', S.relay ? 'Relay: tersambung' : 'Relay: terputus', S.relay ? 'ok' : 'no');
-  c('cApk', S.apk ? 'APK: tersambung' : 'APK: tidak tersambung', S.apk ? 'ok' : 'no');
+  if (APK) { c('cRelay', 'Di dalam aplikasi', 'ok'); c('cApk', 'Tanpa relay', 'ok'); }
+  else {
+    c('cRelay', S.relay ? 'Relay: tersambung' : 'Relay: terputus', S.relay ? 'ok' : 'no');
+    c('cApk', S.apk ? 'APK: tersambung' : 'APK: tidak tersambung', S.apk ? 'ok' : 'no');
+  }
   const k = S.k;
   if (!k) c('cBle', 'Bluetooth: ?', '');
   else if (!k.dalamJangkauan) c('cBle', `HP jauh · antre ${k.kotak.antrean}`, 'wa');
@@ -1153,7 +1177,17 @@ setInterval(() => { if (S.k) tampil(); }, 1000); // detik kantong di baki dan ja
 
 // ------------------------------------------------------------------------------------------
 tampilChip(); tampil();
-$('suara').classList.remove('hide');
+if (APK) {
+  // Aplikasi mengirim keadaan dan bunyi langsung (DispenserLokalActivity.kirim).
+  window.dariApk = (jenis, d) => {
+    if (jenis === 'keadaan') terima({ ...d, diterimaRelay: Date.now() });
+    else if (jenis === 'bunyi') bunyi(d.pola);
+  };
+  // Bunyi di WebView aplikasi tidak menunggu ketukan.
+  $('bSuara').click();
+} else {
+  $('suara').classList.remove('hide');
+}
 </script>
 </body>
 </html>

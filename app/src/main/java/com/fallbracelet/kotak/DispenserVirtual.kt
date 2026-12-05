@@ -60,7 +60,35 @@ class DispenserVirtual(
     @Volatile private var kirimSegera = false
     @Volatile private var bunyiTertunda: String? = null
 
+    /**
+     * The page inside this app (DispenserLokalActivity, a WebView with the same page from the APK's
+     * assets): while it is set, the state and the buzzer go to it directly, with no relay or WiFi.
+     */
+    @Volatile private var lokal: ((jenis: String, json: String) -> Unit)? = null
+    private var idLokal = 0L
+
+    /** The in-app page is open (true) or closed (false); [kirim] gets "keadaan"/"bunyi" and a JSON object. */
+    fun pasangLokal(kirim: ((jenis: String, json: String) -> Unit)?) {
+        lokal = kirim
+        kirimSegera = true
+    }
+
+    /** A sensor word from the in-app page; returns its id, which comes back in the state's "hasil". */
+    @Synchronized
+    fun sensorLokal(perintah: String): Long {
+        val id = ++idLokal
+        val h = jembatan.jalankan(perintah, System.currentTimeMillis())
+        Log.i(TAG, "sensor (lokal) $id '$perintah' -> $h")
+        hasil = Triple(id, perintah, h)
+        kirimSegera = true
+        return id
+    }
+
+    /** The state for the in-app page when it opens. */
+    fun keadaanLokal(): JSONObject = keadaanSekarang(hasil)
+
     fun mulai() {
+        scope.launch { kirimLokalTerus() }
         scope.launch {
             combine(_aktif, hp) { a, s -> if (a && s.relayUrl.isNotBlank() && s.wearerToken != null) s.relayUrl to s.wearerToken else null }
                 .distinctUntilChanged()
@@ -99,12 +127,17 @@ class DispenserVirtual(
 
     /** The simulated buzzer: played on the page, which is the dispenser's body. */
     fun bunyi(pola: PolaBunyi) {
+        val l = lokal
+        if (l != null) {
+            l("bunyi", JSONObject().put("pola", pola.name).toString())
+            return
+        }
         bunyiTertunda = pola.name
         kirimSegera = true
     }
 
-    /** True when the page is open and plays the box's sounds, so the phone stays quiet. */
-    val halamanBersuara: Boolean get() = _aktif.value && _keadaan.value.halamanTersambung
+    /** True when a page is open and plays the box's sounds, so the phone stays quiet. */
+    val halamanBersuara: Boolean get() = lokal != null || (_aktif.value && _keadaan.value.halamanTersambung)
 
     fun segarkan() { kirimSegera = true }
 
@@ -175,6 +208,29 @@ class DispenserVirtual(
         kirimSegera = true
     }
 
+    /** State to the in-app page, the same way as [kirimTerus] does to the relay. */
+    private suspend fun kirimLokalTerus() {
+        var terakhir: String? = null
+        var terakhirMs = 0L
+        var tadi: ((String, String) -> Unit)? = null
+        while (scope.isActive) {
+            val l = lokal
+            if (l !== tadi) { terakhir = null; tadi = l }
+            if (l != null) {
+                val j = keadaanSekarang(hasil)
+                val kunci = JembatanVirtual.tanpaJam(j)
+                val sekarang = System.currentTimeMillis()
+                if (kirimSegera || kunci != terakhir || sekarang - terakhirMs >= LOKAL_ULANG_MS) {
+                    if (!_aktif.value) kirimSegera = false
+                    terakhir = kunci
+                    terakhirMs = sekarang
+                    l("keadaan", j.toString())
+                }
+            }
+            delay(PERIKSA_MS)
+        }
+    }
+
     /** State to the page: at once on a change, otherwise every [ULANG_MS] so a reopened page catches up. */
     private suspend fun kirimTerus(url: String, token: String) {
         val klien = RelayClient(url, token)
@@ -211,6 +267,8 @@ class DispenserVirtual(
         const val KUNCI_AKTIF = "virtual_aktif"
         const val PERIKSA_MS = 250L
         const val ULANG_MS = 5_000L
+        /** The in-app page's clocks tick every second. */
+        const val LOKAL_ULANG_MS = 1_000L
         const val MASALAH_RELAY = "relay"
     }
 }

@@ -55,6 +55,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Virtual dispenser on this same tablet: the 3D page from the APK's assets in a WebView -->
+        <activity
+            android:name=".ui.pasien.DispenserLokalActivity"
+            android:exported="false"
+            android:label="@string/lokal_judul"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
+
         <service
             android:name=".caregiver.CaregiverService"
             android:exported="false"

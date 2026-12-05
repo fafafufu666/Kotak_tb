@@ -1,5 +1,6 @@
 package com.fallbracelet.ui.pasien
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -32,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -141,6 +143,14 @@ fun PengaturanScreen(vm: PasienViewModel, app: AppViewModel) {
                 if (asliDipasang) {
                     Text(stringResource(R.string.virtual_kotak_asli), color = WarnaPasien.Waspada)
                 } else {
+                    // Same tablet, no relay: the 3D page inside this app
+                    val konteks = LocalContext.current
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = { konteks.startActivity(Intent(konteks, DispenserLokalActivity::class.java)) }) {
+                        Text(stringResource(R.string.lokal_buka))
+                    }
+                    Text(stringResource(R.string.lokal_isi), color = WarnaPasien.Redup, style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.virtual_aktif), Modifier.weight(1f))
                         Switch(checked = maya, onCheckedChange = vm::setVirtualAktif)

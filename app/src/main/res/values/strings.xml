@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Tuntas</string>
+    <string name="app_name">Tuntas Satu Tablet</string>
     <string name="default_relay_url" translatable="false"></string>
 
     <!-- Pilih mode (layar pertama) -->
@@ -289,6 +289,9 @@
     <string name="virtual_minta_kode">Buat kode pasangan</string>
     <string name="virtual_lepas">Lepas halaman</string>
     <string name="virtual_atur_ulang">Atur ulang dispenser</string>
+    <string name="lokal_judul">Dispenser virtual 3D (simulasi)</string>
+    <string name="lokal_buka">Buka dispenser 3D di tablet ini</string>
+    <string name="lokal_isi">Satu tablet saja: tampilan 3D berjalan di dalam aplikasi dan tersambung langsung ke kotak simulasi, tanpa laptop, relay, atau WiFi. Saklar di bawah hanya untuk versi dua perangkat lewat relay.</string>
     <string name="virtual_kotak_asli">Dispenser virtual hanya bisa dipakai dengan kotak simulasi. Lupakan kotak asli dulu.</string>
     <string name="virtual_layar_mati">Agar tetap jalan saat layar mati: Penghemat baterai "Tanpa batasan", Mulai otomatis nyala, dan kunci aplikasi di daftar aplikasi terbaru.</string>
     <string name="atur_kotak_simulasi">Kotak simulasi (ESP32 tiruan di aplikasi): %1$s · protokol v%2$d</string>
