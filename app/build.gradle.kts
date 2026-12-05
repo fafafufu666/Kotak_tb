@@ -90,11 +90,33 @@ dependencies {
 
 // The virtual dispenser page and its 3D assets live once, in relay/web/ (the relay serves them to a
 // second device). The APK gets a copy under assets/dispenser/ for DispenserLokalActivity.
-val salinDispenser = tasks.register<Sync>("salinHalamanDispenser") {
-    from(rootProject.file("relay/web")) {
-        include("dispenser.html", "aset/**")
+abstract class SalinHalamanDispenser : DefaultTask() {
+    @get:InputDirectory
+    abstract val sumber: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val keluaran: DirectoryProperty
+
+    @get:javax.inject.Inject
+    abstract val berkas: FileSystemOperations
+
+    @TaskAction
+    fun salin() {
+        berkas.sync {
+            from(sumber) {
+                include("dispenser.html", "aset/**")
+                into("dispenser")
+            }
+            into(keluaran)
+        }
     }
-    into(layout.buildDirectory.dir("generated/dispenserAssets/dispenser"))
 }
-android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/dispenserAssets"))
-tasks.named("preBuild") { dependsOn(salinDispenser) }
+
+val salinDispenser = tasks.register<SalinHalamanDispenser>("salinHalamanDispenser") {
+    sumber.set(rootProject.layout.projectDirectory.dir("relay/web"))
+}
+androidComponents {
+    onVariants { varian ->
+        varian.sources.assets?.addGeneratedSourceDirectory(salinDispenser, SalinHalamanDispenser::keluaran)
+    }
+}
