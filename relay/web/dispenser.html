@@ -14,13 +14,13 @@
      relay dari /dispenser/aset/, jadi tidak perlu internet. Tata letak meniru gaya viewer "ronde 1":
      preset kamera dan Inspect di kiri, model di tengah, data di kanan, strip fase di bawah. -->
 <style>
-:root{--latar:#111315;--vp:#17191c;--pnl:rgba(22,24,27,.9);--garis:#2b2f35;--teks:#e6e8eb;--redup:#8b929b;--aksen:#ff6a1a;--aksen2:#7a2a10;--hijau:#3ccf6a;--hijau2:#123a22;--buruk:#ff5a4f;--waspada:#ffb020;--virtual:#b45309}
+:root{--latar:#eef4f9;--vp:#e9f1f8;--pnl:rgba(255,255,255,.93);--garis:#d5e1ea;--teks:#13222b;--redup:#5b6b75;--aksen:#2e9e44;--aksen2:#e3f4e6;--aksenTeks:#1d6b2d;--hijau:#2e9e44;--hijau2:#e8f6ea;--buruk:#d32f2f;--waspada:#b26a00;--virtual:#b45309}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--latar);color:var(--teks);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
-button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--garis);background:#1d2024;border-radius:10px;padding:9px 11px;min-height:44px;text-align:left}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--garis);background:#fff;border-radius:10px;padding:9px 11px;min-height:44px;text-align:left}
 button:disabled{opacity:.4;cursor:default}
-button.utama{background:var(--aksen);border-color:var(--aksen);color:#160800;font-weight:700}
-button.bahaya{border-color:#5a2420;color:var(--buruk)}
+button.utama{background:var(--aksen);border-color:var(--aksen);color:#fff;font-weight:700}
+button.bahaya{border-color:#f0b6b6;color:var(--buruk)}
 button:focus-visible{outline:2px solid var(--aksen);outline-offset:2px}
 .pita{position:sticky;top:0;z-index:6;background:var(--virtual);color:#fff;text-align:center;font-weight:700;letter-spacing:.04em;padding:5px 8px;padding-top:max(5px,env(safe-area-inset-top))}
 .pita small{display:block;font-weight:500;letter-spacing:0;opacity:.92}
@@ -28,22 +28,22 @@ header{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px 14
 header h1{font-size:20px;margin:0;letter-spacing:.06em;font-weight:800}
 header h1 span{color:var(--aksen)}
 header .sub{color:var(--redup);font-size:12px;margin-right:auto}
-.chip{font-size:12px;border-radius:999px;padding:3px 9px;border:1px solid var(--garis);background:#1a1d21;white-space:nowrap}
-.chip.ok{background:var(--hijau2);border-color:#1f6b3b;color:#8ff0b0}
-.chip.no{background:#3a1512;border-color:#6b2520;color:#ff9b93}
-.chip.wa{background:#3a2a0c;border-color:#6b4d14;color:#ffd27a}
+.chip{font-size:12px;border-radius:999px;padding:3px 9px;border:1px solid var(--garis);background:#f7f9fa;white-space:nowrap}
+.chip.ok{background:var(--hijau2);border-color:#a8d8b0;color:#1d6b2d}
+.chip.no{background:#fdecea;border-color:#f3b8b2;color:#c62828}
+.chip.wa{background:#fff4e0;border-color:#f1cf94;color:#b26a00}
 /* viewport dan panelnya */
 .panggung{position:relative}
-.vp{position:relative;height:min(78vh,820px);min-height:520px;background:radial-gradient(ellipse at 50% 40%,#202327,#141618 75%);border-bottom:1px solid var(--garis);overflow:hidden;touch-action:none}
+.vp{position:relative;height:min(78vh,820px);min-height:520px;background:#dde9f2;border-bottom:1px solid var(--garis);overflow:hidden;touch-action:none}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
 #hsSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #hsLbl{position:absolute;inset:0;pointer-events:none}
-.hl{position:absolute;font-size:11px;background:rgba(14,15,17,.92);border:1px solid #3a3f46;border-radius:5px;padding:2px 6px;white-space:nowrap;transform:translateY(-50%)}
-.hl b{color:#fff;font-weight:600}.hl i{font-style:normal;color:var(--aksen);font-weight:700;margin-left:5px}
+.hl{position:absolute;font-size:11px;background:rgba(255,255,255,.96);border:1px solid #bcd3c2;box-shadow:0 1px 3px rgba(19,34,43,.12);border-radius:5px;padding:2px 6px;white-space:nowrap;transform:translateY(-50%)}
+.hl b{color:var(--teks);font-weight:600}.hl i{font-style:normal;color:var(--aksenTeks);font-weight:700;margin-left:5px}
 .hl .belum{display:block;color:var(--waspada);font-size:10px}
 .hl.kiri{transform:translate(-100%,-50%)}
 .mode{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;gap:6px;z-index:3}
-.mode span{font-size:11px;font-weight:700;letter-spacing:.12em;padding:3px 9px;border-radius:4px;background:rgba(122,42,16,.85);border:1px solid var(--aksen);color:#ffd9c4}
+.mode span{font-size:11px;font-weight:700;letter-spacing:.12em;padding:3px 9px;border-radius:4px;background:rgba(232,246,234,.95);border:1px solid var(--aksen);color:var(--aksenTeks)}
 .muat{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--redup);font-size:15px;z-index:2;text-align:center;padding:20px}
 .pnl{position:absolute;z-index:3;background:var(--pnl);border:1px solid var(--garis);border-radius:10px;padding:10px;backdrop-filter:blur(4px)}
 .pnl h3{margin:0 0 6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--redup);font-weight:700}
@@ -54,9 +54,9 @@ header .sub{color:var(--redup);font-size:12px;margin-right:auto}
 .preset{display:flex;flex-direction:column;gap:3px}
 .preset button,.saklar button{width:100%;min-height:32px;padding:5px 8px;font-size:12.5px;border-radius:6px;background:transparent;border-color:transparent;display:flex;gap:8px;align-items:center;border-left:2px solid transparent}
 .preset button i{font-style:normal;color:var(--redup);font-size:11px;width:14px}
-.preset button.on,.saklar button.on{background:rgba(122,42,16,.55);border-left-color:var(--aksen);color:#fff}
-.saklar button::after{content:"";margin-left:auto;width:26px;height:14px;border-radius:9px;background:#33373d;box-shadow:inset -12px 0 0 2px #555b63}
-.saklar button.on::after{background:var(--aksen);box-shadow:inset 12px 0 0 2px #ffd0b5}
+.preset button.on,.saklar button.on{background:var(--aksen2);border-left-color:var(--aksen);color:var(--aksenTeks);font-weight:600}
+.saklar button::after{content:"";margin-left:auto;width:26px;height:14px;border-radius:9px;background:#d5dde2;box-shadow:inset -12px 0 0 2px #fff}
+.saklar button.on::after{background:var(--aksen);box-shadow:inset 12px 0 0 2px #fff}
 .azel{font:11px ui-monospace,Menlo,monospace;color:var(--redup);margin-top:6px;display:flex;gap:10px}
 .azel b{color:var(--teks);font-weight:600}
 .meter{display:flex;flex-direction:column;align-items:center}
@@ -66,62 +66,62 @@ header .sub{color:var(--redup);font-size:12px;margin-right:auto}
 .bar{margin:6px 0}
 .bar .atas{display:flex;justify-content:space-between;font-size:12px}
 .bar .atas b{font-variant-numeric:tabular-nums}
-.bar .rel{height:5px;background:#2a2e34;border-radius:3px;margin-top:3px;overflow:hidden}
-.bar .isi{height:100%;width:0;background:#e9ecef;border-radius:3px;transition:width .3s}
-.bar.oranye .isi{background:var(--aksen)}
+.bar .rel{height:5px;background:#e1e9ef;border-radius:3px;margin-top:3px;overflow:hidden}
+.bar .isi{height:100%;width:0;background:var(--aksen);border-radius:3px;transition:width .3s}
+.bar.oranye .isi{background:var(--waspada)}
 .kotakan{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:4px}
 .kotakan span{font-size:10px;letter-spacing:.06em;text-align:center;padding:4px 2px;border:1px solid var(--garis);border-radius:4px;color:var(--redup)}
-.kotakan span.on{background:var(--aksen2);border-color:var(--aksen);color:#fff}
-.kotakan span.on.merah{background:#5a1612;border-color:var(--buruk)}
+.kotakan span.on{background:var(--aksen);border-color:var(--aksen);color:#fff;font-weight:700}
+.kotakan span.on.merah{background:var(--buruk);border-color:var(--buruk)}
 .spek{font-size:12px}
-.spek div{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid #24282d}
+.spek div{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid #e5ecf1}
 .spek div:last-child{border-bottom:0}
 .spek b{font-variant-numeric:tabular-nums;text-align:right}
-.sumber{font-size:10px;color:var(--redup);border:1px solid #33383e;border-radius:4px;padding:0 4px;margin-left:4px;white-space:nowrap}
-.sumber.contoh{color:var(--waspada);border-color:#5a4416}
+.sumber{font-size:10px;color:var(--redup);border:1px solid #d5dde2;border-radius:4px;padding:0 4px;margin-left:4px;white-space:nowrap}
+.sumber.contoh{color:var(--waspada);border-color:#f1cf94;background:#fff4e0}
 #bDosis{min-height:52px;min-width:52px;border-radius:50%;padding:0;text-align:center;font-size:20px}
 .fase{display:flex;flex-direction:column;gap:5px;min-width:0}
 .fase .label{display:flex;justify-content:space-between;font-size:11px;letter-spacing:.08em;color:var(--redup)}
 .fase .label b{color:var(--teks);font-weight:700}
 .strip{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
-.strip div{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:#6c737c;text-align:center;padding-bottom:3px;border-bottom:3px solid #2c3036;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.strip div.lewat{color:#c9cdd2;border-bottom-color:#7d838b}
-.strip div.on{color:#fff;border-bottom-color:var(--aksen)}
+.strip div{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:#8a98a2;text-align:center;padding-bottom:3px;border-bottom:3px solid #dbe4ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.strip div.lewat{color:var(--aksenTeks);border-bottom-color:#a8d8b0}
+.strip div.on{color:var(--teks);font-weight:700;border-bottom-color:var(--aksen)}
 .strip div.on.merah{border-bottom-color:var(--buruk)}
 .rel2{position:relative;height:16px;margin:0 6px}
-.rel2::before{content:"";position:absolute;left:0;right:0;top:7px;height:2px;background:#3a3f46}
-.rel2 .tik{position:absolute;top:3px;width:1px;height:10px;background:#555b63}
+.rel2::before{content:"";position:absolute;left:0;right:0;top:7px;height:2px;background:#cfdbe4}
+.rel2 .tik{position:absolute;top:3px;width:1px;height:10px;background:#9fb0bc}
 .rel2 .tik span{position:absolute;top:10px;left:50%;transform:translateX(-50%);font-size:9px;color:var(--redup);white-space:nowrap}
-.wajik{position:absolute;top:2px;width:12px;height:12px;background:#fff;transform:translateX(-50%) rotate(45deg);transition:left .12s linear}
+.wajik{position:absolute;top:2px;width:12px;height:12px;background:var(--aksen);transform:translateX(-50%) rotate(45deg);transition:left .12s linear}
 #bSlow{min-height:34px;padding:5px 10px;font-size:11px;letter-spacing:.1em;font-weight:700;border-radius:6px}
-#bSlow.on{background:var(--aksen2);border-color:var(--aksen);color:#fff}
-.petunjukKecil{position:absolute;left:12px;bottom:12px;z-index:2;font-size:10.5px;color:#737a83;line-height:1.5}
+#bSlow.on{background:var(--aksen2);border-color:var(--aksen);color:var(--aksenTeks)}
+.petunjukKecil{position:absolute;left:12px;bottom:12px;z-index:2;font-size:10.5px;color:#7a8a94;line-height:1.5}
 /* kontrol di bawah viewport */
 main{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;padding:12px;max-width:1400px;margin:0 auto}
-.kartu{background:#181a1d;border:1px solid var(--garis);border-radius:12px;padding:12px}
+.kartu{background:#fff;border:1px solid var(--garis);border-radius:12px;padding:12px}
 .kartu h2{font-size:11px;margin:0 0 8px;color:var(--redup);text-transform:uppercase;letter-spacing:.14em}
 .kisi{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .kisi button{display:flex;flex-direction:column;gap:2px}
 .kisi button small{color:var(--redup);font-size:12px}
-.kisi button.utama small{color:#3d1a05}
+.kisi button.utama small{color:#e7f7ea}
 .pesan{min-height:24px;font-weight:600;margin-bottom:6px}
-.pesan.ok{color:#8ff0b0}.pesan.no{color:#ff9b93}.pesan.wa{color:#ffd27a}
-.baris{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed #2a2e33;font-size:13.5px}
+.pesan.ok{color:#1d6b2d}.pesan.no{color:#c62828}.pesan.wa{color:#b26a00}
+.baris{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed #e5eaee;font-size:13.5px}
 .baris:last-child{border-bottom:0}
 .baris b{text-align:right;max-width:64%}
-.tag{font-size:11px;border-radius:5px;padding:1px 5px;background:#24282d;color:var(--redup);margin-left:4px;display:inline-block}
-.tag.belum{background:#3a2a0c;color:var(--waspada)}
+.tag{font-size:11px;border-radius:5px;padding:1px 5px;background:#eef2f5;color:var(--redup);margin-left:4px;display:inline-block}
+.tag.belum{background:#fff1dc;color:var(--waspada)}
 .tukar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0}
 .tukar input{width:46px;height:26px;accent-color:var(--aksen)}
 details summary{cursor:pointer;font-weight:600}
 ol,ul{padding-left:20px;margin:6px 0}
 li{margin:3px 0}
-code{background:#24282d;border-radius:4px;padding:0 4px}
-.lapis{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+code{background:#eef2f5;border-radius:4px;padding:0 4px}
+.lapis{position:fixed;inset:0;z-index:10;background:rgba(19,34,43,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 .lapis .kartu{max-width:420px;width:100%}
-.lapis input{font:inherit;font-size:28px;letter-spacing:.3em;text-align:center;width:100%;padding:10px;border:1px solid var(--garis);border-radius:12px;margin:8px 0;background:#101214;color:var(--teks)}
+.lapis input{font:inherit;font-size:28px;letter-spacing:.3em;text-align:center;width:100%;padding:10px;border:1px solid var(--garis);border-radius:12px;margin:8px 0;background:#fff;color:var(--teks)}
 .hide{display:none!important}
-.log{font:12px/1.4 ui-monospace,Menlo,monospace;max-height:150px;overflow:auto;background:#101214;border-radius:8px;padding:6px}
+.log{font:12px/1.4 ui-monospace,Menlo,monospace;max-height:150px;overflow:auto;background:#f7f9fa;border-radius:8px;padding:6px}
 /* layar kecil: panel keluar dari viewport */
 @media (max-width:980px){
   .vp{height:auto;min-height:0;aspect-ratio:1/1;max-height:80vh}
@@ -170,10 +170,10 @@ code{background:#24282d;border-radius:4px;padding:0 4px}
     <h3>Data teknis</h3>
     <div class="meter">
       <svg viewBox="0 0 180 100" aria-hidden="true">
-        <path d="M18 92 A72 72 0 0 1 162 92" fill="none" stroke="#2a2e34" stroke-width="10" stroke-linecap="round"/>
-        <path id="mBusur" d="M18 92 A72 72 0 0 1 162 92" fill="none" stroke="#e9ecef" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>
-        <text x="14" y="99" fill="#8b929b" font-size="9">0</text><text x="159" y="99" fill="#8b929b" font-size="9">15</text>
-        <line id="mLim" x1="0" y1="0" x2="0" y2="0" stroke="#ff6a1a" stroke-width="2"/>
+        <path d="M18 92 A72 72 0 0 1 162 92" fill="none" stroke="#e1e9ef" stroke-width="10" stroke-linecap="round"/>
+        <path id="mBusur" d="M18 92 A72 72 0 0 1 162 92" fill="none" stroke="#2e9e44" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>
+        <text x="14" y="99" fill="#5b6b75" font-size="9">0</text><text x="159" y="99" fill="#5b6b75" font-size="9">15</text>
+        <line id="mLim" x1="0" y1="0" x2="0" y2="0" stroke="#d32f2f" stroke-width="2"/>
       </svg>
       <div class="angka" id="mAngka">–</div>
       <div class="sat">kantong di kartrid <span class="sumber">dari aplikasi</span></div>
@@ -639,23 +639,23 @@ try {
   $('muat').textContent = 'Browser ini tidak bisa menampilkan WebGL. Tombol di bawah tetap bekerja.';
 }
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x17191c);
-scene.fog = new THREE.Fog(0x17191c, 1400, 3200);
+scene.background = new THREE.Color(0xdde9f2);
+scene.fog = new THREE.Fog(0xdde9f2, 1400, 3200);
 const camera = new THREE.PerspectiveCamera(30, 1, 5, 6000);
 const root = new THREE.Group();
 root.rotation.x = -Math.PI / 2; // CAD z-atas -> y-atas; depan (-y) -> +z
 scene.add(root);
-const grid = new THREE.GridHelper(2400, 80, 0x3a3f46, 0x25282c);
+const grid = new THREE.GridHelper(2400, 80, 0xa9bfcf, 0xc6d6e2);
 scene.add(grid);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x202326, 0.6));
+scene.add(new THREE.HemisphereLight(0xffffff, 0xcfdde8, 0.9));
 const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(300, 600, 500); scene.add(sun);
-const rim = new THREE.DirectionalLight(0xffc6a0, 0.5); rim.position.set(-500, 300, -400); scene.add(rim);
+const rim = new THREE.DirectionalLight(0xdcebff, 0.5); rim.position.set(-500, 300, -400); scene.add(rim);
 
 let controls = null;
 if (renderer) {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, matchMedia('(max-width: 980px)').matches ? 1.5 : 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMappingExposure = 0.95;
   renderer.localClippingEnabled = true;
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -678,7 +678,7 @@ function bahan(p) {
   const n = p.name, g = p.group;
   const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0, side: THREE.DoubleSide, ...o });
   if (n === 'display_glass') return std({ color: 0x0c1412, roughness: 0.15 });
-  if (n === 'led_strip_WS2812') return std({ color: 0x1b5e2e, emissive: 0x3ccf6a, emissiveIntensity: 0.25 });
+  if (n === 'led_strip_WS2812') return std({ color: 0x2e9e44, emissive: 0x3ccf6a, emissiveIntensity: 0.6 });
   if (n === 'fingerprint_sensor') return std({ color: 0x22262b, emissive: 0x3ccf6a, emissiveIntensity: 0.15, roughness: 0.3 });
   if (n === 'complaint_button') return std({ color: 0xd32f2f, roughness: 0.35 });
   if (n === 'battery_switch') return std({ color: 0xa9afb6, metalness: 0.7, roughness: 0.3, emissive: 0xffb020, emissiveIntensity: 0 });
@@ -693,9 +693,9 @@ function bahan(p) {
   if (g === 'hardware') return std({ color: 0x9aa3ad, metalness: 0.85, roughness: 0.35 });
   if (g === 'pouches') return std({ color: 0xe8ecf1, metalness: 0.35, roughness: 0.3 });
   const c = new THREE.Color().setRGB(...p.color);
-  if (n === 'follower') return std({ color: c });
-  if (/^travel/.test(n)) return std({ color: c, roughness: 0.5 });
-  return std({ color: c.lerp(new THREE.Color(0xffffff), 0.15), roughness: 0.45 }); // badan cetak PLA putih
+  if (n === 'follower') return std({ color: 0x9aa7b1 }); // pemberat: abu (warna STEP oranye diganti agar sesuai palet poster)
+  if (/^travel/.test(n)) return std({ color: 0xf1f4f7, roughness: 0.5 }); // poster: kotak bepergian putih
+  return std({ color: c.lerp(new THREE.Color(0xf4f6f8), 0.1), roughness: 0.45 }); // badan cetak PLA putih
 }
 
 // Benda yang bergerak (dibuat sesudah model termuat)
@@ -774,7 +774,7 @@ function siapkanGerak() {
   tangan.visible = false; root.add(tangan); G.tangan = tangan;
   const jari = new THREE.Mesh(new THREE.CapsuleGeometry(8, 36, 4, 12), kulit); jari.rotation.x = Math.PI / 2; jari.visible = false; root.add(jari); G.jari = jari;
   // Bingkai potongan A-A
-  const bingkai = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(150, 232)), new THREE.LineBasicMaterial({ color: 0xff6a1a }));
+  const bingkai = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(150, 232)), new THREE.LineBasicMaterial({ color: 0x2e9e44 }));
   bingkai.rotation.y = Math.PI / 2; bingkai.position.set(0.3, 0, 106); bingkai.visible = false; root.add(bingkai); G.bingkai = bingkai;
 }
 
@@ -913,7 +913,7 @@ const svgNS = 'http://www.w3.org/2000/svg';
 const hsSvg = $('hsSvg');
 const HSG = HS.map(() => {
   const g = document.createElementNS(svgNS, 'g');
-  g.innerHTML = '<polyline fill="none" stroke="#ff6a1a" stroke-width="1"/><circle r="7" fill="none" stroke="#ff6a1a" stroke-width="1.5"/><circle r="2.6" fill="#ff6a1a"/>';
+  g.innerHTML = '<polyline fill="none" stroke="#2e9e44" stroke-width="1.2"/><circle r="7" fill="rgba(255,255,255,.7)" stroke="#2e9e44" stroke-width="1.6"/><circle r="2.8" fill="#2e9e44"/>';
   hsSvg.appendChild(g); return g;
 });
 const v3 = new THREE.Vector3(), mWorld = new THREE.Matrix4();
@@ -1026,7 +1026,7 @@ function panelData() {
   const sisa = kt && kt.sisa != null ? kt.sisa : null;
   $('mAngka').textContent = sisa == null ? '–' : String(sisa);
   $('mBusur').setAttribute('stroke-dasharray', `${sisa == null ? 0 : Math.min(1, sisa / KAPASITAS) * 100} 100`);
-  $('mBusur').setAttribute('stroke', sisa === 0 ? '#ff5a4f' : '#e9ecef');
+  $('mBusur').setAttribute('stroke', sisa === 0 ? '#d32f2f' : '#2e9e44');
   $('bDosisTxt').textContent = a ? `${a.dosisTercatat} / ${a.totalHari}` : '–';
   $('bDosisIsi').style.width = a ? Math.min(100, a.dosisTercatat / Math.max(1, a.totalHari) * 100) + '%' : '0';
   const sekarang = jamKotak();
@@ -1099,7 +1099,7 @@ function langkah(t) {
     const k = S.k, kk = k ? k.kotak.keadaan : 'SIAGA';
     const kedip = 0.5 + 0.5 * Math.abs(Math.sin(t / 220));
     const nyala = kk === 'ALARM' || kk === 'CARI';
-    PART.led_strip_WS2812.material.emissiveIntensity = nyala ? 0.6 + 2.4 * kedip : 0.25;
+    PART.led_strip_WS2812.material.emissiveIntensity = nyala ? 0.8 + 2.4 * kedip : 0.6;
     const fm = PART.fingerprint_sensor.material; fm.emissive.copy(warnaFp[A.fp] || warnaFp[0]); fm.emissiveIntensity = A.fp ? 1.6 : 0.15;
     PART.tray_sensor_TCRT5000.material.emissiveIntensity = kk === 'DI_BAKI' ? 1.5 : 0;
     PART.hand_sensor_VL53L0X.material.emissiveIntensity = kk === 'SIAP' ? 0.8 + 0.6 * kedip : 0;
