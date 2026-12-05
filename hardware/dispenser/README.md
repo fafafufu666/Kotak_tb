@@ -50,6 +50,23 @@ model, run `python3 export_app.py`: it writes the side section to
 | `travel_case.stl`, `travel_lid.stl` | as is / upside down | 70 × 66 × 47 | 7-day travel case ("kotak bepergian"): 1 to 7 dots on the front = Monday to Sunday |
 | `assembly.stl` | — | 130 × 130 × 212 | box parts in place, for viewing only |
 
+## CAD files (`step/`)
+
+`step/assembled.step` is the whole device, assembled: the printed parts, simple models of the bought
+parts (motor, O-rings, display, fingerprint sensor, hand sensor, IR LED and receiver, tray sensor,
+ESP32, ULN2003, buzzer, light bar, 18650 and holder, charge and boost boards, button, switch, cam
+lock), every screw, and 10 pouches in the shaft with the follower on top and one pouch on the tray.
+Its tree has four groups: `printed`, `electronics`, `hardware`, `pouches`. The bought parts are
+blocks and cylinders at about the real size: they show where things go, not what they look like.
+
+Only `assembled.step` is in the repo; each printed part in it is a named solid you can pull out on
+its own. `python3 dispenser_step.py` also writes `step/assembly.step` (only the printed parts, in
+place, named and coloured, with the travel case and its lid beside the box) and one file per part
+(`step/<part>.step`, in the assembly's coordinates rather than print orientation). Those are left
+out of git (see "Changing the model"). Unlike the STLs, these open in FreeCAD,
+Fusion 360, Onshape or SolidWorks as editable solids: holes are true cylinders and faces true
+planes, so you can measure, change and add features.
+
 PLA (white, so the light bar's 0.8 mm skin glows), 0.2 mm layers, 3 walls, 15–20 % infill, no
 supports. The parts stack with 4 mm skirts. The column is the tallest part at 116 mm, so a
 220 × 220 bed is enough. Each joint is held by 4 × M3 × 8 screws through the left and right walls.
@@ -113,3 +130,19 @@ python3 dispenser.py
 
 The script prints each part's size and volume. It also checks that the parts don't overlap, that
 the pouch's way from the stack to the tray is clear, and that nothing is in the motor's space.
+
+To rebuild the STEP files from the same parameters (OpenCascade, via build123d):
+
+```sh
+pip install build123d manifold3d trimesh numpy
+python3 dispenser_step.py
+```
+
+`dispenser_step.py` reads all sizes from `dispenser.py`. Its parts must match: if you add or change
+a feature in one script, make the same change in the other. Each time it runs, it compares every
+part's volume with the mesh from `dispenser.py` (they agree within 0.1 %) and repeats the same
+overlap and clearance checks.
+
+Then, for the assembled device: `python3 assembled.py` (same packages). It places the bought parts
+from the same parameters and checks every pair of parts for overlap. Screw shanks are drawn at
+the thread's core diameter, so a screw doesn't count as overlapping the plastic it threads into.

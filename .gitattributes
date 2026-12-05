@@ -1,0 +1,2 @@
+# STEP is text, but a rebuild rewrites thousands of lines: no line diffs
+*.step -diff

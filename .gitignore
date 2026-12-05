@@ -27,3 +27,11 @@ firebase-service-account.json
 node_modules/
 .env
 *.env
+
+# Python
+__pycache__/
+*.pyc
+
+# STEP files that dispenser_step.py rebuilds; only the full assembly is kept
+hardware/dispenser/step/*.step
+!hardware/dispenser/step/assembled.step
