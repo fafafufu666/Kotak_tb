@@ -6,7 +6,9 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -25,13 +27,40 @@ import kotlinx.coroutines.launch
  * Keeps the app process, and so the BLE link to the real box, alive in the background while a
  * box is paired in patient mode (PRD 2: an opening shows in the app within 5 s while the phone is
  * near). The box keeps its events in flash meanwhile, so nothing is lost if Android stops us.
+ *
+ * Also runs while the virtual dispenser is on (the simulated box, with a web page as its body):
+ * then the simulated firmware and the relay stream live in this process, so it holds a partial
+ * wake lock and a WiFi lock to keep both going with the screen off. Android and Xiaomi's battery
+ * saver can still stop the app; the demo guide lists the settings that prevent it.
  */
 class KotakService : LifecycleService() {
     private var started = false
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
 
     override fun onDestroy() {
         super.onDestroy()
+        kunci(false)
         NotificationManagerCompat.from(this).cancel(ID)
+    }
+
+    /** Hold or release the CPU and WiFi locks for the virtual dispenser. */
+    @Suppress("DEPRECATION", "WakelockTimeout")
+    private fun kunci(tahan: Boolean) {
+        if (tahan) {
+            if (wakeLock == null) wakeLock = runCatching {
+                getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Tuntas:dispenserVirtual").apply { acquire() }
+            }.onFailure { Log.w(TAG, "no wake lock", it) }.getOrNull()
+            if (wifiLock == null) wifiLock = runCatching {
+                applicationContext.getSystemService(WifiManager::class.java)
+                    .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "Tuntas:dispenserVirtual").apply { acquire() }
+            }.onFailure { Log.w(TAG, "no WiFi lock", it) }.getOrNull()
+        } else {
+            wakeLock?.let { if (it.isHeld) it.release() }
+            wakeLock = null
+            wifiLock?.let { if (it.isHeld) it.release() }
+            wifiLock = null
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -39,7 +68,7 @@ class KotakService : LifecycleService() {
         val requested = intent != null
         try {
             ServiceCompat.startForeground(
-                this, ID, notifikasi(this, LinkState.CONNECTING),
+                this, ID, notifikasi(this, LinkState.CONNECTING, kotak.virtualDipakai),
                 if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0,
             )
         } catch (e: Exception) {
@@ -56,9 +85,11 @@ class KotakService : LifecycleService() {
         if (!started) {
             started = true
             lifecycleScope.launch {
-                kotak.tautan.link.collect { l ->
+                kotlinx.coroutines.flow.combine(kotak.tautan.link, kotak.virtual.aktif) { l, v -> l to v }.collect { (l, v) ->
+                    val maya = v && kotak.virtualDipakai
+                    kunci(maya)
                     @Suppress("MissingPermission")
-                    runCatching { NotificationManagerCompat.from(this@KotakService).notify(ID, notifikasi(this@KotakService, l)) }
+                    runCatching { NotificationManagerCompat.from(this@KotakService).notify(ID, notifikasi(this@KotakService, l, maya)) }
                 }
             }
         }
@@ -82,12 +113,18 @@ class KotakService : LifecycleService() {
             )
         }
 
-        private fun notifikasi(context: Context, l: LinkState) =
+        private fun notifikasi(context: Context, l: LinkState, virtual: Boolean = false) =
             NotificationCompat.Builder(context, SALURAN)
                 .setSmallIcon(R.drawable.ic_stat_bracelet)
                 .setContentTitle(context.getString(R.string.app_name))
                 .setContentText(
-                    context.getString(if (l == LinkState.CONNECTED) R.string.layanan_kotak_terhubung else R.string.layanan_kotak_mencari),
+                    context.getString(
+                        when {
+                            virtual -> R.string.layanan_kotak_virtual
+                            l == LinkState.CONNECTED -> R.string.layanan_kotak_terhubung
+                            else -> R.string.layanan_kotak_mencari
+                        },
+                    ),
                 )
                 .setOngoing(true)
                 .setSilent(true)

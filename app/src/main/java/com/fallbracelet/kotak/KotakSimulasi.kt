@@ -17,6 +17,26 @@ interface FlashKotak {
 /** What the simulated buzzer plays; the Android side turns it into sound. */
 enum class PolaBunyi { CARI, ALARM }
 
+/** The box as the virtual dispenser page sees it (see [KotakSimulasi.potret]). Times are box clock, ms. */
+data class PotretKotak(
+    val status: StatusKotak,
+    val nama: String,
+    val jamDosis: Int?,
+    val menitDosis: Int,
+    val durasiAlarmMenit: Int,
+    val jendelaAwalMenit: Int,
+    /** Null until the phone has set the clock. */
+    val jamKotakMs: Long?,
+    val selisihUtcMenit: Int,
+    val terakhirDiambilMs: Long?,
+    /** When the pouch on the tray came out; null when the tray is empty. */
+    val diBakiSejakMs: Long?,
+    /** Linked to the phone (in Bluetooth range). */
+    val tersambung: Boolean,
+    /** Today's pouch is due now (dose window open or reminder ringing, not taken yet). */
+    val bolehMemberi: Boolean,
+)
+
 /** What the fingerprint sensor's answer led to. */
 enum class HasilSidikJari {
     /** The patient: READY, waiting for a hand. */
@@ -255,6 +275,41 @@ class KotakSimulasi(
     fun listrikPadam(padam: Boolean, sekarangMs: Long) {
         pakaiBaterai = padam
         kabarkanStatus(sekarangMs)
+    }
+
+    /**
+     * Everything the virtual dispenser page shows about the box at [sekarangMs], read straight from
+     * the firmware state (it keeps working while the phone is "out of range").
+     */
+    @Synchronized
+    fun potret(sekarangMs: Long) = PotretKotak(
+        status = status(sekarangMs),
+        nama = config.nama,
+        jamDosis = config.jam, menitDosis = config.menit,
+        durasiAlarmMenit = config.durasiAlarmMenit, jendelaAwalMenit = config.jendelaAwalMenit,
+        jamKotakMs = if (jam != null) waktuKotak(sekarangMs) else null,
+        selisihUtcMenit = selisihUtcMenit,
+        terakhirDiambilMs = terakhirDiambilMs,
+        diBakiSejakMs = if (tahap == Tahap.DI_BAKI) diBakiPadaMs else null,
+        tersambung = tersambung,
+        bolehMemberi = bolehMemberi(sekarangMs),
+    )
+
+    /**
+     * Demo reset of the dispenser itself: back to idle with no alarm, on USB power, the cartridge at
+     * [sisa] (without a REFILLED event). The queue stays: it is the phone's to collect. With
+     * [lupakanDiambil] (demo mode only) the box also forgets today's pouch, so the demo can give it again.
+     */
+    @Synchronized
+    fun aturUlangDemo(sisa: Int, lupakanDiambil: Boolean, sekarangMs: Long) {
+        alarmSampaiMs = null
+        alarmSelesaiTanggal = null
+        cariSampaiMs = 0L
+        pakaiBaterai = false
+        sisaKantong = sisa.coerceIn(0, 254)
+        if (lupakanDiambil) terakhirDiambilMs = null
+        simpan()
+        ke(Tahap.SIAGA, sekarangMs)
     }
 
     /** Is today's pouch due: inside the dose window (or the reminder ringing) and not taken yet. */

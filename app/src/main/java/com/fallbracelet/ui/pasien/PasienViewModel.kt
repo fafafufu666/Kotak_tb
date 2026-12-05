@@ -32,6 +32,15 @@ class PasienViewModel(app: Application) : AndroidViewModel(app) {
     val kotakDalamJangkauan = k.dalamJangkauan
     val ujiKotakDiterima = k.ujiDiterima
 
+    // The virtual dispenser (a web page as the simulated box's body, through the relay)
+    val virtualAktif = k.virtual.aktif
+    val virtualKeadaan = k.virtual.keadaan
+    val virtualKode = k.virtual.kode
+    fun setVirtualAktif(ya: Boolean) = k.virtual.setAktif(ya)
+    fun mintaKodeVirtual() = viewModelScope.launch { k.virtual.mintaKode() }
+    fun lepasVirtual() = viewModelScope.launch { k.virtual.lepas() }
+    fun aturUlangDispenser() = k.aturUlangDemoKotak()
+
     fun setuju() = viewModelScope.launch { p.setuju() }
     fun mulai(nama: String, tanggalMulai: LocalDate, jam: LocalTime) = viewModelScope.launch { p.mulai(nama, tanggalMulai, jam) }
     fun ubahNama(nama: String) = viewModelScope.launch { p.repo.setNama(nama) }
@@ -83,7 +92,10 @@ class PasienViewModel(app: Application) : AndroidViewModel(app) {
     fun majukanJam(menit: Long) = viewModelScope.launch { p.majukanJam(Duration.ofMinutes(menit)) }
     fun majukanKeBatasTerlewat() = viewModelScope.launch { p.majukanKeBatasTerlewat() }
     fun isiRiwayatContoh() = viewModelScope.launch { p.isiRiwayatContoh() }
-    fun aturUlangDemo() = viewModelScope.launch { p.aturUlangDemo() }
+    fun aturUlangDemo() = viewModelScope.launch {
+        p.aturUlangDemo()
+        k.aturUlangDemoKotak() // the simulated dispenser too: idle, refilled, today's pouch forgotten
+    }
 
     /** "Berhenti ikut program": delete local data, forget the box, back to the mode choice. */
     fun berhentiIkut() = viewModelScope.launch {

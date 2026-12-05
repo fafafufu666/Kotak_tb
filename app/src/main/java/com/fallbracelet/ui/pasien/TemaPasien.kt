@@ -40,6 +40,8 @@ object WarnaPasien {
     val Buruk = Color(0xFFC62828)
     val BurukMuda = Color(0xFFFFEBEE)
     val Demo = Color(0xFF6A1B9A)
+    /** The "DISPENSER VIRTUAL / SIMULASI" marker. */
+    val Virtual = Color(0xFFB45309)
 }
 
 private val skema = lightColorScheme(

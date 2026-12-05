@@ -26,6 +26,12 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Virtual dispenser (demo): keep the CPU and WiFi awake with the screen off. CHANGE_NETWORK_STATE
+         also lets KotakService run as a connectedDevice service without the Bluetooth permission. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- Reminders at the exact dose time (Android 12+ asks the user; see the warning banner). -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 

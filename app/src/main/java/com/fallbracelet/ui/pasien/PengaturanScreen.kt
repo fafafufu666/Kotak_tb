@@ -128,6 +128,47 @@ fun PengaturanScreen(vm: PasienViewModel, app: AppViewModel) {
                 uji?.let { Text(stringResource(R.string.atur_kotak_uji_diterima, Format.waktu(it, java.time.ZoneId.systemDefault())), color = WarnaPasien.Baik) }
             }
 
+            // Virtual dispenser: a web page on another device as the simulated box's body (demo)
+            KartuPasien(garis = WarnaPasien.Virtual) {
+                val asliDipasang = settings.deviceAddress != null
+                val maya by vm.virtualAktif.collectAsState()
+                val kv by vm.virtualKeadaan.collectAsState()
+                val kode by vm.virtualKode.collectAsState()
+                Lencana(stringResource(R.string.virtual_penanda), WarnaPasien.Virtual, WarnaPasien.Kartu)
+                Spacer(Modifier.height(6.dp))
+                Text(stringResource(R.string.virtual_judul), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.virtual_isi), color = WarnaPasien.Redup, style = MaterialTheme.typography.bodySmall)
+                if (asliDipasang) {
+                    Text(stringResource(R.string.virtual_kotak_asli), color = WarnaPasien.Waspada)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.virtual_aktif), Modifier.weight(1f))
+                        Switch(checked = maya, onCheckedChange = vm::setVirtualAktif)
+                    }
+                    if (maya) {
+                        val pesan = when {
+                            settings.relayUrl.isBlank() || settings.wearerToken == null -> R.string.virtual_relay_belum
+                            !kv.relayTersambung -> R.string.virtual_relay_putus
+                            kv.halamanTersambung -> R.string.virtual_halaman_tersambung
+                            kv.dipasangkan -> R.string.virtual_halaman_tutup
+                            else -> R.string.virtual_belum_dipasang
+                        }
+                        Text(stringResource(pesan), color = if (kv.halamanTersambung) WarnaPasien.Baik else WarnaPasien.Waspada)
+                        if (settings.relayUrl.isNotBlank()) {
+                            Text(stringResource(R.string.virtual_buka_di, settings.relayUrl.trimEnd('/') + "/dispenser"), style = MaterialTheme.typography.bodySmall)
+                        }
+                        kode?.let { Text(stringResource(R.string.virtual_kode, it.kode), style = MaterialTheme.typography.titleLarge) }
+                        Spacer(Modifier.height(8.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = vm::mintaKodeVirtual, enabled = kv.relayTersambung) { Text(stringResource(R.string.virtual_minta_kode)) }
+                            OutlinedButton(onClick = vm::aturUlangDispenser) { Text(stringResource(R.string.virtual_atur_ulang)) }
+                            if (kv.dipasangkan) OutlinedButton(onClick = vm::lepasVirtual) { Text(stringResource(R.string.virtual_lepas)) }
+                        }
+                        Text(stringResource(R.string.virtual_layar_mati), color = WarnaPasien.Redup, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+
             // Relay (P8: address / find relay); PMOs are on the PMO tab
             KartuPasien {
                 LabelBagian(stringResource(R.string.atur_relay))
