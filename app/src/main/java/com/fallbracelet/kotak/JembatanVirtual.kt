@@ -6,7 +6,8 @@ import org.json.JSONObject
  * The virtual dispenser's messages (relay/dispenser.mjs): a web page on a second device is the
  * dispenser's body, [KotakSimulasi] in this app is its brain. Sensor words come from the page; the
  * box's state goes back. The words are the firmware's serial bench commands
- * (firmware/kotak_obat/kotak_obat.ino), plus "macet", "jangkauan ya|tidak" and "atur-ulang".
+ * (firmware/kotak_obat/kotak_obat.ino), plus "macet", "jangkauan ya|tidak", "atur-ulang" and "alarm"
+ * (the protocol's DEMO_ALARM command, for the page's one-dose button outside the dose window).
  */
 object PesanVirtual {
     /** Version of the state JSON the page reads. */
@@ -14,7 +15,7 @@ object PesanVirtual {
     /** Shown on the page and in the app whenever the virtual dispenser is on. */
     const val LABEL = "DISPENSER VIRTUAL / SIMULASI"
     /** The same pattern as SENSOR in relay/dispenser.mjs (JembatanVirtualTest compares them). */
-    const val POLA_SENSOR = "^(jari|jari lain|tangan|keluar|macet|ambil|bebas|keluhan|padam|listrik|jangkauan (ya|tidak)|atur-ulang|isi ([0-9]|[12][0-9]|30))$"
+    const val POLA_SENSOR = "^(alarm|jari|jari lain|tangan|keluar|macet|ambil|bebas|keluhan|padam|listrik|jangkauan (ya|tidak)|atur-ulang|isi ([0-9]|[12][0-9]|30))$"
     val SENSOR = Regex(POLA_SENSOR)
 
     /** Things on the poster that the app or the protocol doesn't have yet: the page labels them "belum dibuat". */
@@ -71,6 +72,7 @@ class JembatanVirtual(
         fun berubahKe(vararg k: KeadaanKotak) =
             if (sim.potret(sekarangMs).status.keadaan in k) HasilSensor.OK else HasilSensor.TIDAK_BERLAKU
         return when (perintah) {
+            "alarm" -> { sim.alarmDemo(sekarangMs); berubahKe(KeadaanKotak.ALARM) }
             "jari" -> when (sim.sidikJari(true, sekarangMs)) {
                 HasilSidikJari.DITERIMA -> HasilSensor.OK
                 HasilSidikJari.DITOLAK -> HasilSensor.DITOLAK

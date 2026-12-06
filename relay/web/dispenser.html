@@ -554,6 +554,7 @@ function hasil(h) {
   if (p === 'jangkauan tidak') return pesan('HP di luar jangkauan. Dispenser tetap bekerja dan menyimpan catatan.', 'wa');
   if (p === 'jangkauan ya') return pesan('HP dalam jangkauan lagi. Catatan yang tersimpan dikirim dengan waktu aslinya.', 'ok');
   if (p === 'atur-ulang') return pesan('Demo diatur ulang.', 'ok');
+  if (p === 'alarm') return pesan(r === 'OK' ? 'Alarm demo: lampu dan bunyi, seperti saat jam minum.' : 'Dispenser sedang sibuk; alarm demo tidak dibunyikan.', r === 'OK' ? 'ok' : 'wa');
 }
 
 /** Animasi fisik saat keadaan kotak berubah. */
@@ -663,7 +664,7 @@ function tampilLangkah(k, ada) {
     else if (kk === 'MACET') judul = 'Roller macet: buka Skenario khusus → Atasi macet';
     else if (k.kotak.sisa === 0) judul = 'Kartrid kosong: perlu isi ulang';
     else if (kk === 'ALARM' || k.kotak.bolehMemberi) { judul = 'Pindai sidik jari pasien'; id = 'bJari'; }
-    else judul = 'Belum waktunya minum';
+    else judul = 'Belum waktunya minum (▶ di bawah memutar peragaan dengan alarm demo)';
   }
   $('langkahJudul').textContent = judul;
   sorot(id);
@@ -1242,10 +1243,19 @@ function tunggu(cek, ms) {
 const jeda = (ms) => new Promise((r) => setTimeout(r, ms / kecepatan()));
 let jalanDosis = false;
 $('bDosis').onclick = async () => {
-  if (jalanDosis || !S.k || !S.apk) return;
+  if (jalanDosis) return;
+  if (!S.k || !S.apk) return pesan('Menunggu aplikasi: dispenser belum tersambung ke kotak simulasi.', 'wa');
   jalanDosis = true; $('bDosis').textContent = '⏸'; $('bDosis').disabled = true;
   try {
     const kk = () => S.k && S.k.kotak.keadaan;
+    if (kk() === 'DI_BAKI') { await sensor('ambil'); return; }
+    if (kk() === 'MENGELUARKAN' || kk() === 'MACET') return pesan('Dispenser sedang mengeluarkan kantong atau macet. Tunggu, atau atasi macet di Skenario.', 'wa');
+    // Di luar jendela minum, peragaan dimulai dari alarm demo (perintah DEMO_ALARM), seperti jam minum.
+    if (kk() !== 'SIAP' && kk() !== 'ALARM' && !S.k.kotak.bolehMemberi) {
+      await sensor('alarm');
+      if (!(await tunggu(() => kk() === 'ALARM', 4000))) return pesan('Alarm demo tidak berbunyi; dosis tidak dijalankan.', 'wa');
+      await jeda(1500);
+    }
     if (kk() !== 'SIAP') {
       A.jari = 1; setTimeout(() => (A.jari = 0), 1200); await sensor('jari');
       if (!(await tunggu(() => kk() === 'SIAP', 5000))) return;
@@ -1257,7 +1267,7 @@ $('bDosis').onclick = async () => {
     await jeda(1800);
     await sensor('ambil');
   } finally {
-    jalanDosis = false; $('bDosis').textContent = '▶'; tampil();
+    jalanDosis = false; $('bDosis').textContent = '▶'; $('bDosis').disabled = false; tampil();
   }
 };
 

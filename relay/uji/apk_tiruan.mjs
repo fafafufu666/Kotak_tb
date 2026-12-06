@@ -20,6 +20,7 @@ function jalankan(p) {
   const k = st.keadaan;
   if (p === 'jari') { if ((k === 'ALARM' || k === 'SIAGA') && st.bolehMemberi) { st.keadaan = 'SIAP'; return 'OK'; } return 'DITOLAK'; }
   if (p === 'jari lain') return 'DITOLAK';
+  if (p === 'alarm') { st.bolehMemberi = true; if (k === 'SIAGA') { st.keadaan = 'ALARM'; return 'OK'; } return 'TIDAK_BERLAKU'; }
   if (p === 'tangan') { if (k !== 'SIAP') return 'TIDAK_BERLAKU'; if (!st.sisa) { st.keadaan = 'SIAGA'; return 'KOSONG'; } st.keadaan = 'MENGELUARKAN'; return 'OK'; }
   if (p === 'keluar') { if (k !== 'MENGELUARKAN') return 'TIDAK_BERLAKU'; st.sisa--; st.keadaan = 'DI_BAKI'; st.diBakiSejakMs = Date.now(); return 'OK'; }
   if (p === 'macet') { if (k !== 'MENGELUARKAN') return 'TIDAK_BERLAKU'; st.keadaan = 'MACET'; return 'OK'; }

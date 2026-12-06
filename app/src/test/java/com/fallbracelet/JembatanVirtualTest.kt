@@ -122,6 +122,15 @@ class JembatanVirtualTest {
         assertFalse(u.k.potret(u.t).bolehMemberi)
     }
 
+    @Test fun theDemoAlarmOpensTheWayForADose() {
+        val u = Uji(jam = 5, menit = 30) // outside the window, as on the page's one-dose button
+        assertEquals(HasilSensor.OK, u.s("alarm"))
+        assertEquals(KeadaanKotak.ALARM, u.keadaan())
+        assertTrue(u.k.potret(u.t).bolehMemberi)
+        assertEquals(HasilSensor.OK, u.s("jari"))
+        assertEquals(KeadaanKotak.SIAP, u.keadaan())
+    }
+
     @Test fun emptyCartridgeRefusesTheDose() {
         val u = Uji()
         assertEquals(HasilSensor.OK, u.s("isi 0"))

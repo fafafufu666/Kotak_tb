@@ -267,6 +267,13 @@ class KotakSimulasi(
         antre(JenisKejadianKotak.REFILLED, sekarangMs, nilai = jumlah, sisaKantong = sisaKantong)
     }
 
+    /** The demo alarm (as the DEMO_ALARM command): rings now, and a pouch may be given while it rings. */
+    @Synchronized
+    fun alarmDemo(sekarangMs: Long) {
+        mulaiAlarm(waktuKotak(sekarangMs) + config.durasiAlarmMenit * 60_000L, sekarangMs)
+        kabarkanStatus(sekarangMs)
+    }
+
     @Synchronized
     fun keluhan(sekarangMs: Long) = antre(JenisKejadianKotak.COMPLAINT, sekarangMs, sisaKantong = sisaKantong)
 

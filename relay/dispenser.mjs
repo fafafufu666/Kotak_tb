@@ -9,7 +9,7 @@
 //
 // The sensor words are the firmware's serial bench commands (firmware/kotak_obat/kotak_obat.ino),
 // plus "macet" (the roller's time limit, which the firmware measures itself), "jangkauan ya|tidak"
-// (the phone in or out of Bluetooth range) and "atur-ulang" (demo reset).
+// (the phone in or out of Bluetooth range), "atur-ulang" (demo reset) and "alarm" (DEMO_ALARM).
 //
 // Pairing: the app asks for a 6-digit code (POST /v1/dispenser/kode, wearer token); the page sends
 // it to POST /v1/dispenser/pasang and gets its own token. One page per patient: pairing again
@@ -32,7 +32,7 @@ const ASET = {
 const CODE_TTL_MS = 10 * 60_000;
 const KEEPALIVE_MS = 25_000;
 
-export const SENSOR = /^(jari|jari lain|tangan|keluar|macet|ambil|bebas|keluhan|padam|listrik|jangkauan (ya|tidak)|atur-ulang|isi ([0-9]|[12][0-9]|30))$/;
+export const SENSOR = /^(alarm|jari|jari lain|tangan|keluar|macet|ambil|bebas|keluhan|padam|listrik|jangkauan (ya|tidak)|atur-ulang|isi ([0-9]|[12][0-9]|30))$/;
 const SOUNDS = new Set(['ALARM', 'CARI', 'OK', 'TOLAK']);
 
 export function dispenserRoutes({ db, HttpError, body, wearerAuth, sha, newToken, str, now }) {
