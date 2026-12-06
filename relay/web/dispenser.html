@@ -167,6 +167,7 @@ code{background:#eef2f5;border-radius:4px;padding:0 4px}
       <button data-s="hotspot" class="on">Hotspots</button>
       <button data-s="label">Label & ukuran</button>
       <button data-s="ikuti" class="on">Follow-cam saat dosis keluar</button>
+      <button data-s="kualitas" class="on" title="Bayangan, garis tepi, dan resolusi penuh. Matikan bila gerakan tersendat.">Grafis kualitas tinggi</button>
     </div>
   </aside>
   <aside class="pnl kanan-atas" id="pnlKanan">
@@ -652,7 +653,8 @@ $('bSuara').onclick = () => {
 // depan = +z. Semua posisi di bawah ini (titik hotspot, jalur kantong) memakai koordinat CAD.
 // ------------------------------------------------------------------------------------------
 const A = { fp: 0, jari: 0, tangan: 0, roller: 0, kantong: 0, angkat: 0, macet: false, rollerSudut: 0, tombol: 0, kenop: 0, jariT: 0, tanganT: 0 };
-const V = { potong: false, hotspot: true, label: false, ikuti: true, slowmo: false, siap: false };
+const V = { potong: false, hotspot: true, label: false, ikuti: true, slowmo: false, siap: false,
+  kualitas: localStorage.getItem('tuntas_kualitas') !== 'hemat' };
 function kecepatan() { return V.slowmo ? 0.5 : 1; }
 
 const vp = $('vp'), cv = $('cv');
@@ -663,27 +665,57 @@ try {
   $('muat').textContent = 'Browser ini tidak bisa menampilkan WebGL. Tombol di bawah tetap bekerja.';
 }
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xdde9f2);
-scene.fog = new THREE.Fog(0xdde9f2, 1400, 3200);
+// Latar studio: gradasi tegak biru muda (palet poster), lantai sedikit lebih gelap.
+{
+  const c = document.createElement('canvas'); c.width = 2; c.height = 256;
+  const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, '#f6f9fc'); g.addColorStop(0.55, '#e3edf4'); g.addColorStop(1, '#cfdeea');
+  x.fillStyle = g; x.fillRect(0, 0, 2, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  scene.background = t;
+}
+scene.fog = new THREE.Fog(0xdbe7f0, 1300, 3000);
 const camera = new THREE.PerspectiveCamera(30, 1, 5, 6000);
 const root = new THREE.Group();
 root.rotation.x = -Math.PI / 2; // CAD z-atas -> y-atas; depan (-y) -> +z
 scene.add(root);
-const grid = new THREE.GridHelper(2400, 80, 0xa9bfcf, 0xc6d6e2);
+const grid = new THREE.GridHelper(2400, 80, 0xa3b8c8, 0xc3d3df);
+grid.material.transparent = true; grid.material.opacity = 0.55; grid.position.y = -0.2;
 scene.add(grid);
-scene.add(new THREE.HemisphereLight(0xffffff, 0xcfdde8, 0.9));
-const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(300, 600, 500); scene.add(sun);
-const rim = new THREE.DirectionalLight(0xdcebff, 0.5); rim.position.set(-500, 300, -400); scene.add(rim);
+// Cahaya studio: kunci hangat dari depan-kanan atas (memberi bayangan), pengisi lembut, dan
+// cahaya belakang dingin yang menyalakan tepi atas dan sisi badan.
+scene.add(new THREE.HemisphereLight(0xffffff, 0xbccddb, 0.38));
+const sun = new THREE.DirectionalLight(0xfff4e8, 2.4); sun.position.set(560, 600, 300); scene.add(sun);
+const isi = new THREE.DirectionalLight(0xeaf2ff, 0.4); isi.position.set(-300, 200, 520); scene.add(isi);
+const rim = new THREE.DirectionalLight(0xd6e8ff, 1.1); rim.position.set(-380, 360, -520); scene.add(rim);
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -260, right: 260, top: 260, bottom: -260, near: 200, far: 1500 });
+sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.8; sun.shadow.radius = 5;
+// Lantai yang hanya menampilkan bayangan (kualitas tinggi), dan bayangan kontak lembut di bawah
+// dispenser dan kotak bepergian (selalu ada, murah untuk tablet).
+const lantai = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.ShadowMaterial({ opacity: 0.2 }));
+lantai.rotation.x = -Math.PI / 2; lantai.receiveShadow = true; scene.add(lantai);
+{
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 8, 64, 64, 64);
+  g.addColorStop(0, 'rgba(20,40,55,0.55)'); g.addColorStop(0.6, 'rgba(20,40,55,0.18)'); g.addColorStop(1, 'rgba(20,40,55,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false });
+  for (const [x0, z0, w] of [[0, 0, 230], [125, 0, 120]]) {
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(w, w), m); b.rotation.x = -Math.PI / 2; b.position.set(x0, 0.1, z0); scene.add(b);
+  }
+}
 
 let controls = null;
 if (renderer) {
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, matchMedia('(max-width: 980px)').matches ? 1.5 : 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.95;
+  renderer.toneMappingExposure = 0.9;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.localClippingEnabled = true;
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.55;
+  scene.environmentIntensity = 0.65;
   controls = new OrbitControls(camera, cv);
   controls.enableDamping = true; controls.dampingFactor = 0.09;
   controls.minDistance = 160; controls.maxDistance = 1500;
@@ -696,11 +728,26 @@ camera.position.set(330, 250, 470);
 const BIDANG = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
 const PART = {};          // nama -> mesh
 const DIPOTONG = [];      // material yang ikut dipotong
+const TEPI = [];          // garis tepi bagian cetak
+
+/** Kualitas tinggi: bayangan, garis tepi, resolusi penuh. Hemat: untuk tablet yang tersendat. */
+function terapkanKualitas() {
+  if (!renderer) return;
+  const t = V.kualitas;
+  const b = $('saklar').querySelector('[data-s="kualitas"]'); if (b) b.classList.toggle('on', t);
+  renderer.shadowMap.enabled = t; sun.castShadow = t; lantai.visible = t;
+  for (const e of TEPI) e.visible = t;
+  renderer.setPixelRatio(t ? Math.min(devicePixelRatio || 1, matchMedia('(max-width: 980px)').matches ? 1.5 : 2) : 1);
+  scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+  ubahUkuran();
+}
 let MODEL = null;         // isi parts.json
 
 function bahan(p) {
   const n = p.name, g = p.group;
   const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0, side: THREE.DoubleSide, ...o });
+  // Plastik cetak berlapis mengilap (poster: badan putih glossy).
+  const kilap = (o) => new THREE.MeshPhysicalMaterial({ roughness: 0.42, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.22, side: THREE.DoubleSide, ...o });
   if (n === 'display_glass') return std({ color: 0x0c1412, roughness: 0.15 });
   if (n === 'led_strip_WS2812') return std({ color: 0x2e9e44, emissive: 0x3ccf6a, emissiveIntensity: 0.6 });
   if (n === 'fingerprint_sensor') return std({ color: 0x22262b, emissive: 0x3ccf6a, emissiveIntensity: 0.15, roughness: 0.3 });
@@ -715,11 +762,17 @@ function bahan(p) {
   if (g === 'electronics') return std({ color: 0x1f5a3c });
   if (/^o-ring/.test(n)) return std({ color: 0x111214, roughness: 0.8 });
   if (g === 'hardware') return std({ color: 0x9aa3ad, metalness: 0.85, roughness: 0.35 });
-  if (g === 'pouches') return std({ color: 0xe8ecf1, metalness: 0.35, roughness: 0.3 });
-  const c = new THREE.Color().setRGB(...p.color);
+  if (g === 'pouches') return std({ color: 0xdfe5eb, metalness: 0.55, roughness: 0.26 }); // kantong foil
+  // Warna per bagian cetak, mengikuti poster: badan putih mengilap, kaki grafit, tutup abu satin.
+  if (n === 'bottom') return std({ color: 0x2b3137, roughness: 0.6 });
+  if (n === 'middle') return kilap({ color: 0xedf1f4 });
+  if (n === 'lid') return kilap({ color: 0xdfe5ea, roughness: 0.5, clearcoat: 0.35 });
+  if (n === 'deck') return std({ color: 0xc9d3db, roughness: 0.6 });
+  if (n === 'roller') return std({ color: 0x24282c, roughness: 0.85 }); // karet
   if (n === 'follower') return std({ color: 0x9aa7b1 }); // pemberat: abu (warna STEP oranye diganti agar sesuai palet poster)
-  if (/^travel/.test(n)) return std({ color: 0xf1f4f7, roughness: 0.5 }); // poster: kotak bepergian putih
-  return std({ color: c.lerp(new THREE.Color(0xf4f6f8), 0.1), roughness: 0.45 }); // badan cetak PLA putih
+  if (n === 'travel_lid') return kilap({ color: 0xe8edf1, roughness: 0.5 });
+  if (/^travel/.test(n)) return kilap({ color: 0xf5f7f9, roughness: 0.45 }); // poster: kotak bepergian putih
+  return kilap({ color: 0xf8f9fa }); // badan cetak PLA putih (base, column)
 }
 
 // Benda yang bergerak (dibuat sesudah model termuat)
@@ -756,9 +809,19 @@ async function muatModel() {
     m.name = p.name; m.userData.part = p;
     PART[p.name] = m;
     root.add(m);
-    if (p.group !== 'pouches' && !/^travel/.test(p.name)) DIPOTONG.push(m.material);
+    const ikutPotong = p.group !== 'pouches' && !/^travel/.test(p.name);
+    if (ikutPotong) DIPOTONG.push(m.material);
+    // Garis tepi tipis pada bagian cetak: tampilan teknik yang tegas (kualitas tinggi).
+    if (p.group === 'printed') {
+      const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 32), new THREE.LineBasicMaterial({ color: 0x51667a, transparent: true, opacity: 0.4 }));
+      e.raycast = () => {}; m.add(e); TEPI.push(e);
+      if (ikutPotong) DIPOTONG.push(e.material);
+      m.receiveShadow = true;
+    }
   }
   siapkanGerak();
+  root.traverse((o) => { if (o.isMesh && !o.material.isMeshBasicMaterial) o.castShadow = true; });
+  terapkanKualitas();
   hitungSpek();
   V.siap = true;
   $('muat').classList.add('hide');
@@ -867,6 +930,7 @@ addEventListener('keydown', (e) => {
 function setSaklar(nama, nyala) {
   V[nama] = nyala;
   const b = $('saklar').querySelector(`[data-s="${nama}"]`); if (b) b.classList.toggle('on', nyala);
+  if (nama === 'kualitas') { localStorage.setItem('tuntas_kualitas', nyala ? 'tinggi' : 'hemat'); terapkanKualitas(); }
   if (nama === 'potong') {
     for (const m of DIPOTONG) { m.clippingPlanes = nyala ? [BIDANG] : null; m.needsUpdate = true; }
     if (G.bingkai) G.bingkai.visible = nyala;

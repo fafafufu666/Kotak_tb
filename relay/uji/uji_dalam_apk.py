@@ -51,6 +51,11 @@ with sync_playwright() as p:
     cek('dosis tercatat naik 14 -> 15', True)
     cek('kartrid berkurang 12 -> 11', pg.inner_text('#mAngka') == '11')
     pg.screenshot(path=f'{OUT}/02_sesudah_dosis.png')
+    pg.click('#saklar [data-s=kualitas]'); time.sleep(0.8)
+    cek('grafis hemat: tersimpan, bayangan mati', pg.evaluate("localStorage.getItem('tuntas_kualitas')") == 'hemat'
+        and not pg.evaluate("document.querySelector('[data-s=kualitas]').classList.contains('on')"))
+    pg.screenshot(path=f'{OUT}/02b_hemat.png')
+    pg.click('#saklar [data-s=kualitas]'); time.sleep(0.5)
     pg.click('#bReset'); time.sleep(1.0)
     pg.click('#bJariLain'); time.sleep(0.8)
     cek('sidik jari lain ditolak', 'ditolak' in pg.inner_text('#pesan'))
