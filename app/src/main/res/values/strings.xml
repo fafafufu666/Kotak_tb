@@ -112,6 +112,7 @@
     <!-- P4 Beranda -->
     <string name="beranda_halo">Halo, %1$s</string>
     <string name="beranda_hari_dari">Hari %1$d dari %2$d</string>
+    <string name="beranda_dari_dosis">dari %1$d dosis</string>
     <string name="beranda_sisa">Sisa %1$d hari</string>
     <string name="beranda_belum_mulai">Pengobatan mulai %1$s</string>
     <string name="beranda_selesai">Masa pengobatan sudah selesai</string>
@@ -183,6 +184,9 @@
     <string name="riwayat_sumber_kotak">dari kotak, %1$s</string>
     <string name="riwayat_sumber_manual">konfirmasi manual, %1$s</string>
     <string name="riwayat_di_luar">Diambil di luar jadwal</string>
+    <string name="riwayat_ringkas_diminum">Diminum</string>
+    <string name="riwayat_ringkas_terlewat">Terlewat</string>
+    <string name="riwayat_ringkas_kotak">Lewat dispenser</string>
     <string name="riwayat_kosong">Belum ada riwayat.</string>
     <string name="kabar_menunggu">Kabar ke PMO: menunggu terkirim ke relay</string>
     <string name="kabar_terkirim">Kabar ke PMO: terkirim %1$s, belum dilihat</string>
@@ -291,7 +295,9 @@
     <string name="virtual_atur_ulang">Atur ulang dispenser</string>
     <string name="lokal_judul">Dispenser virtual 3D (simulasi)</string>
     <string name="lokal_buka">Buka dispenser 3D di tablet ini</string>
-    <string name="lokal_isi">Satu tablet saja: tampilan 3D berjalan di dalam aplikasi dan tersambung langsung ke kotak simulasi, tanpa laptop, relay, atau WiFi. Saklar di bawah hanya untuk versi dua perangkat lewat relay.</string>
+    <string name="lokal_isi">Satu tablet saja: tampilan 3D berjalan di dalam aplikasi dan tersambung langsung ke kotak simulasi, tanpa laptop, relay, atau WiFi.</string>
+    <string name="lokal_tab_tablet">Di tablet ini</string>
+    <string name="lokal_tab_lain">Di perangkat lain</string>
     <string name="virtual_kotak_asli">Dispenser virtual hanya bisa dipakai dengan kotak simulasi. Lupakan kotak asli dulu.</string>
     <string name="virtual_layar_mati">Agar tetap jalan saat layar mati: Penghemat baterai "Tanpa batasan", Mulai otomatis nyala, dan kunci aplikasi di daftar aplikasi terbaru.</string>
     <string name="atur_kotak_simulasi">Kotak simulasi (ESP32 tiruan di aplikasi): %1$s · protokol v%2$d</string>

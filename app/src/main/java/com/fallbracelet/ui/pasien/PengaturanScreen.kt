@@ -1,6 +1,12 @@
 package com.fallbracelet.ui.pasien
 
 import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -130,51 +136,85 @@ fun PengaturanScreen(vm: PasienViewModel, app: AppViewModel) {
                 uji?.let { Text(stringResource(R.string.atur_kotak_uji_diterima, Format.waktu(it, java.time.ZoneId.systemDefault())), color = WarnaPasien.Baik) }
             }
 
-            // Virtual dispenser: a web page on another device as the simulated box's body (demo)
+            // Virtual dispenser (design example A): orange band, "this tablet / another device" switch
             KartuPasien(garis = WarnaPasien.Virtual) {
                 val asliDipasang = settings.deviceAddress != null
                 val maya by vm.virtualAktif.collectAsState()
                 val kv by vm.virtualKeadaan.collectAsState()
                 val kode by vm.virtualKode.collectAsState()
-                Lencana(stringResource(R.string.virtual_penanda), WarnaPasien.Virtual, WarnaPasien.Kartu)
-                Spacer(Modifier.height(6.dp))
+                Box(
+                    Modifier.fillMaxWidth().background(WarnaPasien.Virtual, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Text(stringResource(R.string.virtual_penanda), color = Color.White, style = MaterialTheme.typography.labelLarge)
+                }
+                Spacer(Modifier.height(10.dp))
                 Text(stringResource(R.string.virtual_judul), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.virtual_isi), color = WarnaPasien.Redup, style = MaterialTheme.typography.bodySmall)
                 if (asliDipasang) {
                     Text(stringResource(R.string.virtual_kotak_asli), color = WarnaPasien.Waspada)
                 } else {
-                    // Same tablet, no relay: the 3D page inside this app
-                    val konteks = LocalContext.current
-                    Spacer(Modifier.height(8.dp))
-                    Button(onClick = { konteks.startActivity(Intent(konteks, DispenserLokalActivity::class.java)) }) {
-                        Text(stringResource(R.string.lokal_buka))
+                    var diPerangkatLain by rememberSaveable { mutableStateOf(maya) }
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        Modifier.fillMaxWidth().background(WarnaPasien.Latar, RoundedCornerShape(12.dp)).padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        listOf(false to R.string.lokal_tab_tablet, true to R.string.lokal_tab_lain).forEach { (lain, teks) ->
+                            val dipilih = diPerangkatLain == lain
+                            Box(
+                                Modifier.weight(1f)
+                                    .background(if (dipilih) WarnaPasien.Kartu else Color.Transparent, RoundedCornerShape(10.dp))
+                                    .clickable { diPerangkatLain = lain }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    stringResource(teks),
+                                    color = if (dipilih) WarnaPasien.Teks else WarnaPasien.Redup,
+                                    fontWeight = if (dipilih) FontWeight.Bold else null,
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
+                        }
                     }
-                    Text(stringResource(R.string.lokal_isi), color = WarnaPasien.Redup, style = MaterialTheme.typography.bodySmall)
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.virtual_aktif), Modifier.weight(1f))
-                        Switch(checked = maya, onCheckedChange = vm::setVirtualAktif)
-                    }
-                    if (maya) {
-                        val pesan = when {
-                            settings.relayUrl.isBlank() || settings.wearerToken == null -> R.string.virtual_relay_belum
-                            !kv.relayTersambung -> R.string.virtual_relay_putus
-                            kv.halamanTersambung -> R.string.virtual_halaman_tersambung
-                            kv.dipasangkan -> R.string.virtual_halaman_tutup
-                            else -> R.string.virtual_belum_dipasang
+                    Spacer(Modifier.height(10.dp))
+                    if (!diPerangkatLain) {
+                        // Same tablet, no relay: the 3D page inside this app
+                        val konteks = LocalContext.current
+                        Button(
+                            onClick = { konteks.startActivity(Intent(konteks, DispenserLokalActivity::class.java)) },
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                        ) { Text(stringResource(R.string.lokal_buka), fontWeight = FontWeight.Bold) }
+                        Spacer(Modifier.height(6.dp))
+                        Text(stringResource(R.string.lokal_isi), color = WarnaPasien.Redup, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.virtual_aktif), Modifier.weight(1f))
+                            Switch(checked = maya, onCheckedChange = vm::setVirtualAktif)
                         }
-                        Text(stringResource(pesan), color = if (kv.halamanTersambung) WarnaPasien.Baik else WarnaPasien.Waspada)
-                        if (settings.relayUrl.isNotBlank()) {
-                            Text(stringResource(R.string.virtual_buka_di, settings.relayUrl.trimEnd('/') + "/dispenser"), style = MaterialTheme.typography.bodySmall)
+                        if (maya) {
+                            val pesan = when {
+                                settings.relayUrl.isBlank() || settings.wearerToken == null -> R.string.virtual_relay_belum
+                                !kv.relayTersambung -> R.string.virtual_relay_putus
+                                kv.halamanTersambung -> R.string.virtual_halaman_tersambung
+                                kv.dipasangkan -> R.string.virtual_halaman_tutup
+                                else -> R.string.virtual_belum_dipasang
+                            }
+                            Text(stringResource(pesan), color = if (kv.halamanTersambung) WarnaPasien.Baik else WarnaPasien.Waspada)
+                            if (settings.relayUrl.isNotBlank()) {
+                                Text(stringResource(R.string.virtual_buka_di, settings.relayUrl.trimEnd('/') + "/dispenser"), style = MaterialTheme.typography.bodySmall)
+                            }
+                            kode?.let { Text(stringResource(R.string.virtual_kode, it.kode), style = MaterialTheme.typography.titleLarge) }
+                            Spacer(Modifier.height(8.dp))
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = vm::mintaKodeVirtual, enabled = kv.relayTersambung) { Text(stringResource(R.string.virtual_minta_kode)) }
+                                OutlinedButton(onClick = vm::aturUlangDispenser) { Text(stringResource(R.string.virtual_atur_ulang)) }
+                                if (kv.dipasangkan) OutlinedButton(onClick = vm::lepasVirtual) { Text(stringResource(R.string.virtual_lepas)) }
+                            }
+                            Text(stringResource(R.string.virtual_layar_mati), color = WarnaPasien.Redup, style = MaterialTheme.typography.bodySmall)
                         }
-                        kode?.let { Text(stringResource(R.string.virtual_kode, it.kode), style = MaterialTheme.typography.titleLarge) }
-                        Spacer(Modifier.height(8.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = vm::mintaKodeVirtual, enabled = kv.relayTersambung) { Text(stringResource(R.string.virtual_minta_kode)) }
-                            OutlinedButton(onClick = vm::aturUlangDispenser) { Text(stringResource(R.string.virtual_atur_ulang)) }
-                            if (kv.dipasangkan) OutlinedButton(onClick = vm::lepasVirtual) { Text(stringResource(R.string.virtual_lepas)) }
-                        }
-                        Text(stringResource(R.string.virtual_layar_mati), color = WarnaPasien.Redup, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

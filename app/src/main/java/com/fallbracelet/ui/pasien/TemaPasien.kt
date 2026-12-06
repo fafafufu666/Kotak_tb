@@ -24,18 +24,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Teal and white with large text (PRD 6). Refined against Abyan's mockup in stage 6. */
+/**
+ * Poster palette (green, white, pale blue) with large text, as in the dispenser page and design
+ * example A (06-12-2026). It replaced the earlier teal (PRD 6); the names Teal/TealMuda stay so
+ * the screens need no renaming: they now hold the poster's green. Text colours pass 4.5:1 on white.
+ */
 object WarnaPasien {
-    val Teal = Color(0xFF00796B)
-    val TealMuda = Color(0xFFE0F2F1)
-    val Latar = Color(0xFFF7FAFA)
+    val Teal = Color(0xFF23803A)
+    val TealMuda = Color(0xFFE3F4E6)
+    /** The poster's brighter green, for rings, bars and filled dots (not for small text). */
+    val Hijau = Color(0xFF2E9E44)
+    val Latar = Color(0xFFEEF4F9)
     val Kartu = Color(0xFFFFFFFF)
-    val Garis = Color(0xFFD5E3E1)
-    val Teks = Color(0xFF14211F)
-    val Redup = Color(0xFF5B6B69)
-    val Baik = Color(0xFF2E7D32)
-    val BaikMuda = Color(0xFFE8F5E9)
-    val Waspada = Color(0xFFB26A00)
+    val Garis = Color(0xFFDCE6ED)
+    val Teks = Color(0xFF13222B)
+    val Redup = Color(0xFF4F616C)
+    val Baik = Color(0xFF1D6B2D)
+    val BaikMuda = Color(0xFFE8F6EA)
+    val Waspada = Color(0xFF8A5300)
     val WaspadaMuda = Color(0xFFFFF3E0)
     val Buruk = Color(0xFFC62828)
     val BurukMuda = Color(0xFFFFEBEE)
@@ -73,14 +79,15 @@ private val huruf = Typography().run {
         bodyMedium = bodyMedium.copy(fontSize = 16.sp, lineHeight = 22.sp),
         bodySmall = bodySmall.copy(fontSize = 14.sp, lineHeight = 20.sp),
         titleLarge = titleLarge.copy(fontSize = 24.sp, fontWeight = FontWeight.SemiBold),
+        headlineSmall = headlineSmall.copy(fontWeight = FontWeight.Bold),
         titleMedium = titleMedium.copy(fontSize = 19.sp, fontWeight = FontWeight.SemiBold),
-        headlineMedium = headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+        headlineMedium = headlineMedium.copy(fontWeight = FontWeight.ExtraBold, fontSize = 28.sp),
         labelLarge = labelLarge.copy(fontSize = 17.sp),
     )
 }
 
 /**
- * Edge to edge with dark status-bar icons. The app is always light (teal and white), so the icons
+ * Edge to edge with dark status-bar icons. The app is always light (green and white), so the icons
  * must not follow the phone's dark mode, which made them white on white.
  */
 fun ComponentActivity.tepiKeTepiTerang() {
@@ -102,11 +109,12 @@ fun KartuPasien(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         color = latar,
         border = BorderStroke(1.dp, garis),
+        shadowElevation = 1.dp,
     ) {
-        Column(Modifier.padding(16.dp), content = content)
+        Column(Modifier.padding(18.dp), content = content)
     }
 }
 
