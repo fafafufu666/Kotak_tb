@@ -34,6 +34,7 @@ header .sub{color:var(--redup);font-size:12px;margin-right:auto}
 .chip.wa{background:#fff4e0;border-color:#f1cf94;color:#b26a00}
 /* viewport dan panelnya */
 .panggung{position:relative}
+.vpWadah{position:relative;min-width:0}
 .vp{position:relative;height:min(78vh,820px);min-height:520px;background:#dde9f2;border-bottom:1px solid var(--garis);overflow:hidden;touch-action:none}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
 #hsSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -122,6 +123,52 @@ code{background:#eef2f5;border-radius:4px;padding:0 4px}
 .lapis input{font:inherit;font-size:28px;letter-spacing:.3em;text-align:center;width:100%;padding:10px;border:1px solid var(--garis);border-radius:12px;margin:8px 0;background:#fff;color:var(--teks)}
 .hide{display:none!important}
 .log{font:12px/1.4 ui-monospace,Menlo,monospace;max-height:150px;overflow:auto;background:#f7f9fa;border-radius:8px;padding:6px}
+
+/* Contoh A: satu layar di tablet mendatar (>=1000 px); di layar kecil tetap bertumpuk dan digulir. */
+.samping{background:#fff;display:flex;flex-direction:column;gap:14px;padding:14px}
+.samping h2,.samping h3{margin:0 0 6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--redup);font-weight:700}
+.langkah{border:2px solid var(--aksen);border-radius:14px;padding:12px;background:#f4fbf5}
+.langkahJudul{font-size:19px;font-weight:700;margin-bottom:4px}
+.langkah .kisi{grid-template-columns:1fr 1fr}
+.kisi button.tolak{color:var(--buruk);border-color:#f0c2c2}
+.ubin{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ubin1{background:#f5f8fa;border-radius:12px;padding:10px}
+.ubin .meter svg{width:140px;height:78px}
+.ubin .meter .angka{font-size:24px;margin-top:-44px}
+.ubin .meter .sat{margin:16px 0 0}
+.bar b.besar{display:block;font:700 22px/1.2 system-ui;font-variant-numeric:tabular-nums;margin:2px 0}
+.tombolLaci{display:flex;flex-direction:column;gap:8px;margin-top:auto}
+.tombolLaci button{display:flex;flex-direction:column;gap:2px;font-weight:600}
+.tombolLaci button small{font-weight:400;color:var(--redup);font-size:12px}
+.laciKepala{display:none}
+.kamera .preset{flex-direction:row;flex-wrap:wrap}
+.kamera .preset button{width:auto;border-left:0;border-radius:8px;min-height:38px;padding:5px 10px}
+.kamera .preset button.on{border-left:0}
+.kamera{left:12px;top:12px;max-width:calc(100% - 160px);padding:5px}
+.inspect{right:12px;top:12px;width:220px;padding:5px}
+.judulInspect{width:100%;min-height:38px;border:0;background:transparent;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--redup);display:flex;justify-content:space-between;align-items:center;padding:4px 8px}
+.inspect.buka .judulInspect span{display:inline-block;transform:rotate(180deg)}
+@media (min-width:1000px){
+  body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  .panggung{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px}
+  .vpWadah{height:100%;min-height:0}
+  .vp{height:100%;min-height:0;border-bottom:0}
+  .samping{border-left:1px solid var(--garis);overflow:auto}
+  .kamera h3,.kamera .azel,.petunjukKecil{display:none}
+  .kamera .preset button{font-size:12.5px;padding:4px 9px;min-height:36px}
+  .kamera .preset button i{display:none}
+  .inspect{width:auto;min-width:130px}
+  .inspect.buka{width:220px}
+  .inspect:not(.buka) .saklar{display:none}
+  .bawah{width:min(760px,calc(100% - 24px))}
+  main#laci{position:fixed;top:0;right:0;bottom:0;width:440px;max-width:100%;z-index:8;display:flex;flex-direction:column;gap:12px;overflow:auto;background:var(--latar);border-left:1px solid var(--garis);box-shadow:-12px 0 30px rgba(19,34,43,.14);transform:translateX(105%);transition:transform .22s ease;margin:0;max-height:none}
+  body.laci-buka main#laci{transform:none}
+  main#laci .kartu{scroll-margin-top:64px}
+  .laciKepala{display:flex;justify-content:space-between;align-items:center;position:sticky;top:-12px;background:var(--latar);padding:4px 0;z-index:1}
+}
+@media (max-width:999px){
+  .tombolLaci{display:none}
+}
 /* layar kecil: panel keluar dari viewport */
 @media (max-width:980px){
   .vp{height:auto;min-height:0;aspect-ratio:1/1;max-height:80vh}
@@ -148,6 +195,7 @@ code{background:#eef2f5;border-radius:4px;padding:0 4px}
 </header>
 
 <div class="panggung">
+<div class="vpWadah">
 <div class="vp" id="vp">
   <canvas id="cv" aria-label="Model 3D dispenser dari CAD; seret untuk memutar"></canvas>
   <svg id="hsSvg"></svg>
@@ -157,11 +205,13 @@ code{background:#eef2f5;border-radius:4px;padding:0 4px}
   <div class="petunjukKecil" id="petunjukKecil">Seret: orbit · klik kanan / dua jari: geser<br>Gulir / cubit: zoom · klik ganda: fokus</div>
 </div>
 <div class="wadahPanel" id="wadahPanel">
-  <aside class="pnl kiri-atas" id="pnlKiri">
+  <aside class="pnl kamera" id="pnlKiri" aria-label="Kamera">
     <h3>Kamera</h3>
     <div class="preset" id="preset"></div>
     <div class="azel">AZ <b id="az">0°</b> EL <b id="el">0°</b></div>
-    <h3 class="sek">Inspect</h3>
+  </aside>
+  <aside class="pnl inspect" id="pnlInspect" aria-label="Inspect">
+    <button class="judulInspect" id="bInspect" aria-expanded="false" aria-controls="saklar">Inspect <span aria-hidden="true">▾</span></button>
     <div class="saklar" id="saklar">
       <button data-s="potong">Potongan A–A</button>
       <button data-s="hotspot" class="on">Hotspots</button>
@@ -169,25 +219,6 @@ code{background:#eef2f5;border-radius:4px;padding:0 4px}
       <button data-s="ikuti" class="on">Follow-cam saat dosis keluar</button>
       <button data-s="kualitas" class="on" title="Bayangan, garis tepi, dan resolusi penuh. Matikan bila gerakan tersendat.">Grafis kualitas tinggi</button>
     </div>
-  </aside>
-  <aside class="pnl kanan-atas" id="pnlKanan">
-    <h3>Data teknis</h3>
-    <div class="meter">
-      <svg viewBox="0 0 180 100" aria-hidden="true">
-        <path d="M18 92 A72 72 0 0 1 162 92" fill="none" stroke="#e1e9ef" stroke-width="10" stroke-linecap="round"/>
-        <path id="mBusur" d="M18 92 A72 72 0 0 1 162 92" fill="none" stroke="#2e9e44" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>
-        <text x="14" y="99" fill="#5b6b75" font-size="9">0</text><text x="159" y="99" fill="#5b6b75" font-size="9">15</text>
-        <line id="mLim" x1="0" y1="0" x2="0" y2="0" stroke="#d32f2f" stroke-width="2"/>
-      </svg>
-      <div class="angka" id="mAngka">–</div>
-      <div class="sat">kantong di kartrid <span class="sumber">dari aplikasi</span></div>
-    </div>
-    <div class="bar"><div class="atas"><span>Dosis tercatat <span class="sumber">dari aplikasi</span></span><b id="bDosisTxt">–</b></div><div class="rel"><div class="isi" id="bDosisIsi"></div></div></div>
-    <div class="bar oranye"><div class="atas"><span>Kantong di baki</span><b id="bBakiTxt">–</b></div><div class="rel"><div class="isi" id="bBakiIsi"></div></div></div>
-    <h3 class="sek">Keadaan dispenser</h3>
-    <div class="kotakan" id="kotakan"></div>
-    <h3 class="sek">Spesifikasi <span class="sumber">dari CAD</span></h3>
-    <div class="spek" id="spek"><div><span>Menunggu model…</span></div></div>
   </aside>
   <div class="pnl bawah" id="pnlBawah">
     <button class="utama" id="bDosis" title="Jalankan satu dosis: sidik jari, tangan, ambil" aria-label="Jalankan satu dosis">▶</button>
@@ -200,20 +231,51 @@ code{background:#eef2f5;border-radius:4px;padding:0 4px}
   </div>
 </div>
 </div>
-
-<main>
-    <div class="kartu">
-      <h2>Yang dilakukan pasien</h2>
-      <div class="pesan" id="pesan" role="status" aria-live="polite">Menunggu sambungan…</div>
-      <div class="kisi">
-        <button class="utama" id="bJari">Pindai sidik jari<small>jari pasien terdaftar</small></button>
-        <button id="bJariLain">Sidik jari lain<small>bukan pasien</small></button>
-        <button class="utama" id="bTangan">Ulurkan tangan<small>ke ceruk, di bawah sensor</small></button>
-        <button class="utama" id="bAmbil">Ambil kantong<small>dari baki</small></button>
+<aside class="samping" id="samping">
+  <section class="langkah">
+    <h2>Langkah pasien berikutnya</h2>
+    <div class="langkahJudul" id="langkahJudul">Menunggu aplikasi…</div>
+    <div class="pesan" id="pesan" role="status" aria-live="polite">Menunggu sambungan…</div>
+    <div class="kisi">
+      <button class="utama" id="bJari">Pindai sidik jari<small>jari pasien terdaftar</small></button>
+      <button id="bJariLain" class="tolak">Sidik jari lain<small>bukan pasien</small></button>
+      <button id="bTangan">Ulurkan tangan<small>ke ceruk, di bawah sensor</small></button>
+      <button id="bAmbil">Ambil kantong<small>dari baki</small></button>
+    </div>
+  </section>
+  <section class="ubin">
+    <div class="ubin1">
+      <h3>Kartrid <span class="sumber">dari aplikasi</span></h3>
+      <div class="meter">
+        <svg viewBox="0 0 180 100" aria-hidden="true">
+          <path d="M18 92 A72 72 0 0 1 162 92" fill="none" stroke="#e1e9ef" stroke-width="10" stroke-linecap="round"/>
+          <path id="mBusur" d="M18 92 A72 72 0 0 1 162 92" fill="none" stroke="#2e9e44" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>
+          <text x="14" y="99" fill="#5b6b75" font-size="9">0</text><text x="159" y="99" fill="#5b6b75" font-size="9">15</text>
+          <line id="mLim" x1="0" y1="0" x2="0" y2="0" stroke="#d32f2f" stroke-width="2"/>
+        </svg>
+        <div class="angka" id="mAngka">–</div>
+        <div class="sat">kantong</div>
       </div>
     </div>
+    <div class="ubin1">
+      <div class="bar"><div class="atas"><span>Dosis tercatat <span class="sumber">dari aplikasi</span></span></div><b class="besar" id="bDosisTxt">–</b><div class="rel"><div class="isi" id="bDosisIsi"></div></div></div>
+      <div class="bar oranye"><div class="atas"><span>Kantong di baki</span><b id="bBakiTxt">–</b></div><div class="rel"><div class="isi" id="bBakiIsi"></div></div></div>
+    </div>
+  </section>
+  <section>
+    <h3>Keadaan dispenser</h3>
+    <div class="kotakan" id="kotakan"></div>
+  </section>
+  <section class="tombolLaci">
+    <button id="bSkenario" aria-controls="laci">Skenario khusus<small>macet · kosong · padam · jauh · keluhan</small></button>
+    <button id="bInfo" aria-controls="laci">Data teknis dan petunjuk<small>spesifikasi CAD, belum dibuat, catatan</small></button>
+  </section>
+</aside>
+</div>
 
-    <div class="kartu">
+<main id="laci" aria-label="Skenario dan info">
+    <div class="laciKepala"><b>Skenario dan info</b><button id="bTutupLaci" aria-label="Tutup">Tutup</button></div>
+    <div class="kartu" id="kartuSkenario">
       <h2>Uji keadaan khusus</h2>
       <div class="saklar"><label for="tJauh">HP di luar jangkauan Bluetooth<br><small class="tag">catatan disimpan di dispenser, dikirim dengan waktu asli</small></label><input type="checkbox" id="tJauh"></div>
       <div class="saklar"><label for="tMacet">Roller macet pada dosis berikutnya<br><small class="tag">kantong tidak lewat sinar IR</small></label><input type="checkbox" id="tMacet"></div>
@@ -225,6 +287,11 @@ code{background:#eef2f5;border-radius:4px;padding:0 4px}
         <button id="bPadam">Listrik padam<small>kenop/baterai, lihat catatan</small></button>
         <button id="bReset">Atur ulang demo<small>dispenser siap lagi</small></button>
       </div>
+    </div>
+
+    <div class="kartu" id="kartuSpek">
+      <h2>Spesifikasi <span class="sumber">dari CAD</span></h2>
+      <div class="spek" id="spek"><div><span>Menunggu model…</span></div></div>
     </div>
 
     <div class="kartu">
@@ -245,7 +312,7 @@ code{background:#eef2f5;border-radius:4px;padding:0 4px}
           <li>Laptop menjalankan relay (<code>cd relay && npm start</code>). Laptop, tablet pasien, dan perangkat halaman ini di <b>satu WiFi</b> (atau hotspot HP); port 8787 dibuka di firewall laptop.</li>
           <li>Di tablet pasien: Pengaturan → Relay → <i>Cari relay di WiFi ini</i>. Lalu kartu <b>Dispenser virtual</b> → nyalakan → <i>Buat kode pasangan</i>.</li>
           <li>Di perangkat ini buka <code>http://&lt;alamat laptop&gt;:8787/dispenser</code>, ketik kodenya. Ketuk layar sekali agar suara aktif.</li>
-          <li>Tampilan 3D: preset kamera dan Inspect di kiri atas (tombol 1–6 di papan ketik), data di kanan, siklus dosis di bawah. Tombol ▶ menjalankan satu dosis berurutan (sidik jari, tangan, ambil). Follow-cam memindahkan kamera ke potongan samping saat kantong keluar; Slow-Mo memperlambat gerakan di halaman ini.</li>
+          <li>Tampilan 3D: preset kamera di kiri atas (tombol 1–6 di papan ketik), Inspect di kanan atas, langkah pasien dan data di panel kanan, siklus dosis di bawah. Seret untuk memutar, dua jari untuk menggeser, cubit untuk zoom. Tombol ▶ menjalankan satu dosis berurutan (sidik jari, tangan, ambil). Follow-cam memindahkan kamera ke potongan samping saat kantong keluar; Slow-Mo memperlambat gerakan di halaman ini.</li>
           <li>Mode demo di tablet (Pengaturan → Mode demo) membantu: lompat ke hari, majukan jam ke jam minum, atau "Picu alarm kotak".</li>
           <li>Alur satu dosis: lampu dan bunyi → <b>Pindai sidik jari</b> → <b>Ulurkan tangan</b> → kantong keluar lewat sinar IR → <b>Ambil kantong</b> → tablet menampilkan "Sudah diminum (kotak)".</li>
           <li>Skenario lain: sidik jari lain (ditolak); kartrid kosong; roller macet lalu atasi; HP di luar jangkauan, ambil dosis, lalu sambungkan lagi (waktu tetap waktu asli); tombol keluhan; listrik padam.</li>
@@ -581,6 +648,32 @@ function ringkasLayar() {
   return { baris, warna, berikut, sudah };
 }
 
+/** Panel kanan: langkah pasien berikutnya, dan tombolnya yang disorot. */
+function tampilLangkah(k, ada) {
+  const sorot = (id) => ['bJari', 'bTangan', 'bAmbil'].forEach((b) => $(b).classList.toggle('utama', b === id));
+  let judul = 'Menunggu aplikasi…', id = null;
+  if (ada) {
+    const kk = k.kotak.keadaan;
+    if (kk === 'SIAP') { judul = 'Ulurkan tangan ke ceruk'; id = 'bTangan'; }
+    else if (kk === 'MENGELUARKAN') judul = 'Kantong sedang keluar…';
+    else if (kk === 'DI_BAKI') { judul = 'Ambil kantong dari baki'; id = 'bAmbil'; }
+    else if (kk === 'MACET') judul = 'Roller macet: buka Skenario khusus → Atasi macet';
+    else if (k.kotak.sisa === 0) judul = 'Kartrid kosong: perlu isi ulang';
+    else if (kk === 'ALARM' || k.kotak.bolehMemberi) { judul = 'Pindai sidik jari pasien'; id = 'bJari'; }
+    else judul = 'Belum waktunya minum';
+  }
+  $('langkahJudul').textContent = judul;
+  sorot(id);
+}
+function bukaLaci(kartu) {
+  document.body.classList.add('laci-buka');
+  if (kartu) $(kartu).scrollIntoView({ block: 'start' });
+}
+$('bSkenario').onclick = () => bukaLaci('kartuSkenario');
+$('bInspect').onclick = () => { const b = $('pnlInspect').classList.toggle('buka'); $('bInspect').setAttribute('aria-expanded', String(b)); };
+$('bInfo').onclick = () => bukaLaci('kartuSpek');
+$('bTutupLaci').onclick = () => document.body.classList.remove('laci-buka');
+
 function tampil() {
   const k = S.k, ada = !!k && S.apk;
   ['bJari', 'bJariLain', 'bTangan', 'bAmbil', 'bBebas', 'bIsi', 'bKosong', 'bKeluhan', 'bPadam', 'bReset'].forEach((id) => ($(id).disabled = !ada));
@@ -591,8 +684,10 @@ function tampil() {
     $('bBebas').disabled = kk !== 'MACET';
     $('bTangan').disabled = !(kk === 'SIAP');
     $('bPadam').firstChild.textContent = k.kotak.pakaiBaterai ? 'Listrik pulih' : 'Listrik padam';
-  } else if (S.relay && !S.apk) pesan('APK tidak tersambung: buka aplikasi Tuntas di tablet, nyalakan Dispenser virtual.', 'no');
-  else if (!S.relay && S.token) pesan('Relay terputus. Mencoba lagi…', 'no');
+  }
+  tampilLangkah(k, ada);
+  if (!ada && S.relay && !S.apk) pesan('APK tidak tersambung: buka aplikasi Tuntas di tablet, nyalakan Dispenser virtual.', 'no');
+  else if (!ada && !S.relay && S.token) pesan('Relay terputus. Mencoba lagi…', 'no');
 
   const i = $('info');
   if (!k) { i.innerHTML = '<p>Belum ada keadaan dari aplikasi.</p>'; return; }
