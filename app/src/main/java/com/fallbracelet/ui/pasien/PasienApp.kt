@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -106,13 +107,17 @@ private fun TabUtama(vm: PasienViewModel, app: AppViewModel, demo: Boolean) {
             }
         },
     ) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize()) {
+        // On a wide (landscape tablet) screen the cards stay readable: at most 760 dp, centred.
+        // The simulation tab keeps the whole width.
+        Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(if (tab == TabPasien.Simulasi) Modifier.fillMaxSize() else Modifier.widthIn(max = 760.dp).fillMaxSize()) {
             when (tab) {
                 TabPasien.Beranda -> BerandaScreen(vm, app)
                 TabPasien.Riwayat -> RiwayatScreen(vm)
                 TabPasien.Pmo -> PmoScreen(app, vm)
                 TabPasien.Simulasi -> SimulasiScreen(vm)
                 TabPasien.Pengaturan -> PengaturanScreen(vm, app)
+            }
             }
         }
     }
