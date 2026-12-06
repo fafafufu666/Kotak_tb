@@ -33,8 +33,11 @@ class DispenserLokalActivity : ComponentActivity() {
 
         // https://appassets.androidplatform.net/dispenser/... -> assets/dispenser/..., so the page's
         // absolute paths (/dispenser/aset/three.module.min.js, model.bin) work unchanged.
+        // The handler gets the path WITHOUT its registered prefix, so it is registered at "/":
+        // registered at "/dispenser/" it would look for assets/dispenser.html and fail
+        // (net::ERR_INVALID_RESPONSE, seen on the tablet 06-12-2026).
         val pemuat = WebViewAssetLoader.Builder()
-            .addPathHandler("/dispenser/", WebViewAssetLoader.AssetsPathHandler(this))
+            .addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
 
         web = WebView(this)
