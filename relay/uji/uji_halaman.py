@@ -27,7 +27,7 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={'width': 1440, 'height': 900})
     pg.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(base + '/dispenser')
+    pg.goto(base + '/dispenser?grafis=tetap')
     pg.click('#bSuara')
     pg.fill('#kode', kode); pg.click('#bPasang')
     pg.wait_for_function("document.getElementById('cApk').textContent.includes('tersambung') && !document.getElementById('cApk').textContent.includes('tidak')", timeout=10000)

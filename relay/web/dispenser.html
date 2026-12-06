@@ -181,6 +181,9 @@ code{background:#eef2f5;border-radius:4px;padding:0 4px}
   /* Di dalam aplikasi: bagian khusus relay disembunyikan. */
   .dalam-apk .hanya-relay { display: none !important; }
   body:not(.dalam-apk) .hanya-apk { display: none !important; }
+#catatanGrafis { position: absolute; left: 12px; bottom: 150px; z-index: 6; background: rgba(19,34,43,.86); color: #fff;
+  font-size: 12px; padding: 7px 11px; border-radius: 10px; opacity: 0; transition: opacity .4s; pointer-events: none; }
+#catatanGrafis.tampak { opacity: 1; }
 </style>
 <script type="importmap">{"imports":{"three":"/dispenser/aset/three.module.min.js"}}</script>
 </head>
@@ -749,13 +752,20 @@ $('bSuara').onclick = () => {
 // ------------------------------------------------------------------------------------------
 const A = { fp: 0, jari: 0, tangan: 0, roller: 0, kantong: 0, angkat: 0, macet: false, rollerSudut: 0, tombol: 0, kenop: 0, jariT: 0, tanganT: 0 };
 const V = { potong: false, hotspot: true, label: false, ikuti: true, slowmo: false, siap: false,
-  kualitas: localStorage.getItem('tuntas_kualitas') !== 'hemat' };
+  kualitas: localStorage.getItem('tuntas_kualitas') !== 'hemat',
+  // Turun otomatis bila gambar tersendat (resolusi dulu, lalu bayangan). ?grafis=tetap mematikannya (uji).
+  otomatis: new URLSearchParams(location.search).get('grafis') !== 'tetap' };
+const SENTUH = matchMedia('(pointer: coarse)').matches;
+const DPR = window.devicePixelRatio || 1;
+/** Batas resolusi yang pernah ditemukan lancar di perangkat ini (0 = belum ada). */
+let skalaMaks = Number(localStorage.getItem('tuntas_skala')) || 0;
 function kecepatan() { return V.slowmo ? 0.5 : 1; }
 
 const vp = $('vp'), cv = $('cv');
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+  // Di layar rapat (tablet, DPR >= 1.5) MSAA hampir tak terlihat tapi mahal: dimatikan.
+  renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: DPR < 1.5, powerPreference: 'high-performance' });
 } catch (e) {
   $('muat').textContent = 'Browser ini tidak bisa menampilkan WebGL. Tombol di bawah tetap bekerja.';
 }
@@ -783,7 +793,7 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0xbccddb, 0.38));
 const sun = new THREE.DirectionalLight(0xfff4e8, 2.4); sun.position.set(560, 600, 300); scene.add(sun);
 const isi = new THREE.DirectionalLight(0xeaf2ff, 0.4); isi.position.set(-300, 200, 520); scene.add(isi);
 const rim = new THREE.DirectionalLight(0xd6e8ff, 1.1); rim.position.set(-380, 360, -520); scene.add(rim);
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(SENTUH ? 1024 : 2048, SENTUH ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -260, right: 260, top: 260, bottom: -260, near: 200, far: 1500 });
 sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.8; sun.shadow.radius = 5;
 // Lantai yang hanya menampilkan bayangan (kualitas tinggi), dan bayangan kontak lembut di bawah
@@ -832,7 +842,9 @@ function terapkanKualitas() {
   const b = $('saklar').querySelector('[data-s="kualitas"]'); if (b) b.classList.toggle('on', t);
   renderer.shadowMap.enabled = t; sun.castShadow = t; lantai.visible = t;
   for (const e of TEPI) e.visible = t;
-  renderer.setPixelRatio(t ? Math.min(devicePixelRatio || 1, matchMedia('(max-width: 980px)').matches ? 1.5 : 2) : 1);
+  let pr = t ? Math.min(DPR, matchMedia('(max-width: 980px)').matches ? 1.5 : 2) : 1;
+  if (skalaMaks > 0) pr = Math.min(pr, skalaMaks);
+  renderer.setPixelRatio(pr);
   scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
   ubahUkuran();
 }
@@ -1025,7 +1037,12 @@ addEventListener('keydown', (e) => {
 function setSaklar(nama, nyala) {
   V[nama] = nyala;
   const b = $('saklar').querySelector(`[data-s="${nama}"]`); if (b) b.classList.toggle('on', nyala);
-  if (nama === 'kualitas') { localStorage.setItem('tuntas_kualitas', nyala ? 'tinggi' : 'hemat'); terapkanKualitas(); }
+  if (nama === 'kualitas') {
+    // Pilihan tangan menang atas penurunan otomatis: menyalakan lagi juga membuka batas resolusi.
+    V.otomatis = false;
+    if (nyala) { skalaMaks = 0; localStorage.removeItem('tuntas_skala'); }
+    localStorage.setItem('tuntas_kualitas', nyala ? 'tinggi' : 'hemat'); terapkanKualitas();
+  }
   if (nama === 'potong') {
     for (const m of DIPOTONG) { m.clippingPlanes = nyala ? [BIDANG] : null; m.needsUpdate = true; }
     if (G.bingkai) G.bingkai.visible = nyala;
@@ -1255,9 +1272,38 @@ function ubahUkuran() {
 }
 new ResizeObserver(ubahUkuran).observe(vp);
 
-let terakhir = performance.now(), layarT = 0;
+let terakhir = performance.now(), layarT = 0, panelT = 0, sudutT = 0, kunciHS = '';
+// Pengukur kelancaran: rata-rata waktu per bingkai, dinilai tiap ~1,5 detik.
+const ukur = { n: 0, jumlah: 0, mulai: performance.now() + 4000 };
+function catatanGrafis(teks) {
+  let e = $('catatanGrafis');
+  if (!e) { e = document.createElement('div'); e.id = 'catatanGrafis'; vp.appendChild(e); }
+  e.textContent = teks; e.classList.add('tampak');
+  clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('tampak'), 5000);
+}
+function nilaiKelancaran(ms) {
+  // Jeda panjang (tab disembunyikan lalu dibuka lagi) tidak dihitung.
+  if (!V.otomatis || !renderer || !V.siap || document.hidden || ms > 1000 || performance.now() < ukur.mulai) return;
+  ukur.n++; ukur.jumlah += ms;
+  if (ukur.jumlah < 1500 || ukur.n < 5) return;   // nilai tiap ~1,5 detik
+  const rata = ukur.jumlah / ukur.n; ukur.n = 0; ukur.jumlah = 0;
+  if (rata < 24) return;                       // >= ~42 bingkai/detik: cukup lancar
+  const pr = renderer.getPixelRatio();
+  if (pr > 1) {
+    skalaMaks = Math.max(1, Math.round((pr - 0.5) * 4) / 4);
+    localStorage.setItem('tuntas_skala', String(skalaMaks));
+    terapkanKualitas();
+    catatanGrafis('Resolusi 3D diturunkan otomatis agar gerakan lancar');
+  } else if (V.kualitas) {
+    V.kualitas = false; localStorage.setItem('tuntas_kualitas', 'hemat');
+    terapkanKualitas();
+    catatanGrafis('Bayangan dimatikan otomatis agar gerakan lancar (nyalakan lagi di Inspect)');
+  } else return;
+  ukur.mulai = performance.now() + 1500;       // beri waktu sebelum mengukur lagi
+}
 function langkah(t) {
   requestAnimationFrame(langkah);
+  nilaiKelancaran(t - terakhir);
   const dtNyata = Math.min(0.1, (t - terakhir) / 1000); terakhir = t;
   const dt = dtNyata * kecepatan();
   if (A.jari) A.jariT = Math.min(1, A.jariT + dt * 4); else A.jariT = 0;
@@ -1265,7 +1311,9 @@ function langkah(t) {
   if (A.roller) A.rollerSudut += dt * 8;
   if (S.k && S.k.kotak.keadaan === 'MENGELUARKAN' && A.kantong > 0 && A.kantong < 1) A.kantong = Math.min(A.macet ? 0.16 : 1, A.kantong + dt / 1.6);
   if (A.angkat > 0) { A.angkat += dt * 1.2; if (A.angkat > 1.4) { A.angkat = 0; A.kantong = 0; } }
-  panelData();
+  // Panel teks cukup 15x/detik (tiap bingkai saat kantong bergerak); menulis DOM tiap bingkai mahal di WebView.
+  const bergerak = S.k && (S.k.kotak.keadaan === 'MENGELUARKAN' || S.k.kotak.keadaan === 'MACET');
+  if (bergerak || t - panelT > 66) { panelT = t; panelData(); }
   if (!renderer) return;
   if (terbang.t < 1) {
     terbang.t = Math.min(1, terbang.t + dtNyata / 0.9);
@@ -1275,9 +1323,12 @@ function langkah(t) {
   }
   controls.update();
   // AZ/EL dari posisi kamera
-  const d = camera.position.clone().sub(controls.target);
-  $('az').textContent = Math.round((Math.atan2(d.x, d.z) * 180 / Math.PI + 360) % 360) + '°';
-  $('el').textContent = Math.round(Math.asin(d.y / d.length()) * 180 / Math.PI) + '°';
+  if (t - sudutT > 100) {
+    sudutT = t;
+    const d = camera.position.clone().sub(controls.target);
+    $('az').textContent = Math.round((Math.atan2(d.x, d.z) * 180 / Math.PI + 360) % 360) + '°';
+    $('el').textContent = Math.round(Math.asin(d.y / d.length()) * 180 / Math.PI) + '°';
+  }
   if (V.siap) {
     const k = S.k, kk = k ? k.kotak.keadaan : 'SIAGA';
     const kedip = 0.5 + 0.5 * Math.abs(Math.sin(t / 220));
@@ -1325,7 +1376,11 @@ function langkah(t) {
     }
   }
   renderer.render(scene, camera);
-  gambarHS();
+  // Label titik hanya digeser bila kamera, ukuran, atau saklar berubah.
+  const me = camera.matrixWorld.elements;
+  const kunci = [me[12], me[13], me[14], me[8], me[9], me[10], vp.clientWidth, vp.clientHeight,
+    V.siap, V.hotspot, V.label, V.potong].map((x) => typeof x === 'number' ? x.toFixed(2) : x).join();
+  if (kunci !== kunciHS) { kunciHS = kunci; gambarHS(); }
 }
 if (renderer) {
   ubahUkuran();

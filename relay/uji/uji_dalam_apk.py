@@ -33,7 +33,7 @@ with sync_playwright() as p:
     pg.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
     pg.on('pageerror', lambda e: errors.append(str(e)))
     pg.on('request', lambda r: relay_dipanggil.append(r.url) if '/v1/' in r.url else None)
-    pg.goto(base + '/dispenser/dispenser.html')
+    pg.goto(base + '/dispenser/dispenser.html?grafis=tetap')
     pg.wait_for_function("document.getElementById('cRelay').textContent === 'Di dalam aplikasi'", timeout=10000)
     cek('mode dalam aplikasi terdeteksi', True)
     cek('lapisan "ketuk untuk mulai" tidak muncul', pg.is_hidden('#suara'))
@@ -68,6 +68,21 @@ with sync_playwright() as p:
     m.goto(base + '/dispenser/dispenser.html')
     m.wait_for_selector('#muat.hide', state='attached', timeout=60000); time.sleep(1.5)
     m.screenshot(path=f'{OUT}/03_tablet_tegak.png', full_page=True)
+    # Tablet layar rapat yang tersendat (Chrome perangkat lunak di sini): resolusi turun sendiri
+    t = b.new_page(viewport={'width': 1280, 'height': 800}, device_scale_factor=2)
+    t.add_init_script(tiruan)
+    t.on('pageerror', lambda e: errors.append('tablet lambat: ' + str(e)))
+    t.goto(base + '/dispenser/dispenser.html')
+    t.evaluate("localStorage.removeItem('tuntas_skala'); localStorage.removeItem('tuntas_kualitas')")
+    t.reload()
+    t.wait_for_selector('#muat.hide', state='attached', timeout=60000)
+    try:
+        t.wait_for_function("localStorage.getItem('tuntas_skala') !== null", timeout=40000); turun = True
+    except Exception:
+        turun = False
+    cek('grafis turun otomatis saat tersendat', turun and 'otomatis' in (t.evaluate("(document.getElementById('catatanGrafis')||{}).textContent") or ''),
+        str(t.evaluate("localStorage.getItem('tuntas_skala')")))
+    t.screenshot(path=f'{OUT}/04_turun_otomatis.png')
     b.close()
 cek('tidak memanggil relay sama sekali', not relay_dipanggil, '; '.join(relay_dipanggil[:3]))
 cek('tidak ada galat JavaScript', not errors, '; '.join(errors[:5]))
