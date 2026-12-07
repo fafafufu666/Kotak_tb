@@ -66,6 +66,12 @@ class KotakManager(
     /** Simulated range: false = as if the phone were away from the box or Bluetooth were off. */
     val dalamJangkauan: StateFlow<Boolean> = _dalamJangkauan.asStateFlow()
 
+    /** The virtual dispenser: a web page (via the relay) as the simulated box's body. */
+    val virtual = DispenserVirtual(
+        scope, prefs, hp,
+        JembatanVirtual(simulasi, setJangkauan = ::setDalamJangkauan, aturUlang = ::aturUlangDemoKotak),
+    ) { hasil -> JembatanVirtual.keadaanJson(simulasi.potret(System.currentTimeMillis()), infoAplikasi(), _dalamJangkauan.value, hasil) }
+
     private val _ujiDiterima = MutableStateFlow<Instant?>(null)
     /** When the last TEST event arrived (shown in Pengaturan). */
     val ujiDiterima: StateFlow<Instant?> = _ujiDiterima.asStateFlow()
@@ -74,7 +80,9 @@ class KotakManager(
     private val nada = runCatching { ToneGenerator(AudioManager.STREAM_ALARM, 70) }.getOrNull()
 
     fun mulai() {
-        simulasi.bunyi = { pola -> scope.launch { bunyikan(pola) } }
+        // The buzzer sounds on the virtual dispenser page while it is open, else on this phone.
+        simulasi.bunyi = { pola -> if (virtual.halamanBersuara) virtual.bunyi(pola) else scope.launch { bunyikan(pola) } }
+        virtual.mulai()
         // The box's main loop.
         scope.launch {
             while (true) {
@@ -84,11 +92,11 @@ class KotakManager(
         }
         // Which box, and whether to connect: the paired real box, or the simulated one while "in range".
         scope.launch {
-            combine(pasien.pengaturan, hp, _dalamJangkauan) { p, s, jangkau ->
+            combine(pasien.pengaturan, hp, _dalamJangkauan, virtual.aktif) { p, s, jangkau, maya ->
                 when {
                     p == null || !p.sudahMulai || s.mode != AppMode.WEARER -> Pilihan.Mati
                     s.deviceAddress != null -> Pilihan.Asli(s.deviceAddress)
-                    p.kotakDilewati -> Pilihan.Simulasi(jangkau)
+                    p.kotakDilewati -> Pilihan.Simulasi(jangkau, maya)
                     else -> Pilihan.Mati
                 }
             }.distinctUntilChanged().collect { pilih(it) }
@@ -125,7 +133,7 @@ class KotakManager(
     private sealed interface Pilihan {
         data object Mati : Pilihan
         data class Asli(val alamat: String) : Pilihan
-        data class Simulasi(val dalamJangkauan: Boolean) : Pilihan
+        data class Simulasi(val dalamJangkauan: Boolean, val virtual: Boolean) : Pilihan
     }
 
     private fun pilih(p: Pilihan) {
@@ -143,7 +151,9 @@ class KotakManager(
                 KotakService.start(context)
             }
             is Pilihan.Simulasi -> {
-                KotakService.stop(context)
+                // The virtual dispenser must keep working with the screen off: foreground service,
+                // wake lock and WiFi lock (KotakService) while it is on.
+                if (p.virtual) KotakService.start(context) else KotakService.stop(context)
                 pilihan.value = tautanSimulasi
                 if (p.dalamJangkauan) tautanSimulasi.sambung { pasien.waktuUntukKotak() } else tautanSimulasi.putus()
             }
@@ -213,6 +223,30 @@ class KotakManager(
 
     fun setDalamJangkauan(ya: Boolean) {
         _dalamJangkauan.value = ya
+    }
+
+    /** The virtual dispenser uses the simulated box only, never the paired real one. */
+    val virtualDipakai: Boolean get() = virtual.aktif.value && tautan.pilihan.value === tautanSimulasi
+
+    /**
+     * Demo reset of the simulated dispenser (the page's "Atur ulang demo" and the app's): idle,
+     * USB power, cartridge refilled, in range. Today's pouch is forgotten only in demo mode.
+     */
+    fun aturUlangDemoKotak() {
+        val demo = pasien.pengaturan.value?.demo?.aktif == true
+        simulasi.aturUlangDemo(SISA_SIMULASI, lupakanDiambil = demo, sekarangMs = System.currentTimeMillis())
+        _dalamJangkauan.value = true
+        virtual.segarkan()
+    }
+
+    private fun infoAplikasi(): InfoAplikasi? {
+        val k = pasien.keadaan.value ?: return null
+        return InfoAplikasi(
+            hariKe = k.hariKe, totalHari = k.totalHari, dosisTercatat = k.dosisTercatat,
+            statusHariIni = k.hariIni?.status?.name, waktuTercatatMs = k.hariIni?.waktuTercatat?.toEpochMilli(),
+            demo = k.pengaturan.demo.aktif, statusNilai = pasien.aturan.aturan.statusNilai,
+            jamAplikasiMs = k.sekarang.toEpochMilli(),
+        )
     }
 
     /** P3 "Uji bunyi" / FIND. */

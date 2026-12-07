@@ -54,6 +54,8 @@ Berikutnya (02-12-2026): kotak sekarang **dispenser kantong** (`hardware/dispens
 - Rapikan PMO (24-11-2026, build lokal, 119 tes unit lulus; diuji di HP Samsung SM-G990E lewat adb dengan relay di laptop dan pasien tiruan lewat curl: tautkan dengan kode, ringkasan harian dan deret 7 hari, kotak kabar + notifikasi, "Nanti" lalu muncul lagi saat dikirim ulang, "Tandai dilihat" sampai ke pasien sebagai "Dilihat oleh Sari", layar kabar penuh di atas layar kunci; ikon bilah status kini gelap; notifikasi PMO tidak lagi dibundel Android; layanan latar PMO dicoba lagi saat aplikasi dibuka karena Android menolak memulainya dari latar sesudah pembaruan APK): mode PMO di aplikasi Android ditulis ulang mengikuti halaman web relay (bahasa Indonesia, ESKALASI, deret 7 hari, "Tandai dilihat"/"Nanti", layar kabar di atas layar kunci); sisa kode gelang dihapus (layar Home/Events/Live/Settings, layanan gelang, database dan antrean kejadian gelang, rekaman sensor, tiga saluran notifikasi berbahasa Inggris, yang kini dihapus saat aplikasi dibuka). `ble/BraceletConnection` disimpan sebagai titik awal `TautanKotak` asli.
 - Belum diuji dari Rapikan PMO: penghapusan tiga saluran notifikasi lama pada pembaruan di atas versi lama (HP Samsung belum pernah punya saluran itu), push FCM dengan `detail`, dan mode pasien di HP Samsung sesudah kode gelang dihapus (mode pasien diuji ulang hanya lewat tes unit).
 
+- Dispenser virtual (05-12-2026, cabang `dispenser-virtual`; GitHub Actions: 148 tes unit lulus, APK ter-build; `relay/test.mjs` lulus; halaman diuji di Chrome headless dengan aplikasi tiruan, lihat `docs/hasil_uji.md` bagian "Uji virtual"): halaman `/dispenser` di relay menjadi badan dispenser untuk peragaan, kotak simulasi di aplikasi tetap otaknya. Kata sensor dari halaman (sama dengan perintah serial firmware) dijalankan `kotak/JembatanVirtual.kt` pada `KotakSimulasi`, jadi kejadian masuk ke jalur pencatatan yang sama; keadaan kotak, angka dari aplikasi, dan bunyi dikirim balik. Kartu "Dispenser virtual" di Pengaturan, pita "DISPENSER VIRTUAL / SIMULASI", `KotakService` dengan wake lock dan WiFi lock selama mode ini aktif. Protokol BLE tidak berubah (tetap v3). **Belum diuji dengan APK asli di tablet**, termasuk saat layar mati. Langkah demo: `docs/demo_dispenser_virtual.md`.
+
 ## 4. Belum dikerjakan
 - Merakit kotak: reed switch atau Hall, buzzer, dan magnet di kotak putar, disambung ke DevKit sesuai `firmware/kotak_obat/README.md`.
 - Uji Tahap 7 sesungguhnya (PRD bagian 12) dengan kotak asli dan HP PMO terpisah.
@@ -131,6 +133,15 @@ Asumsi Claude di Tahap 2b:
 - Label kotak centang P1 ("Saya sudah membaca dan menyetujui isi di atas") adalah label tombol, bukan teks persetujuan; bisa kamu ganti di `strings.xml`.
 - Alamat relay dipindah dari tab PMO ke Pengaturan (sesuai PRD P8). Peringatan relay dan internet di Beranda menunggu Tahap 3.
 
+- 05-12-2026 (dispenser virtual): otak dispenser virtual = kotak simulasi di aplikasi (bukan ESP32, bukan firmware tiruan di halaman); halaman dibuka di HP/tablet kedua di WiFi yang sama; bentuk 3D mengikuti poster, fungsi mengikuti protokol, yang belum ada ditandai "belum dibuat", angka x/168 di layar diambil dari aplikasi dan ditandai "dari aplikasi".
+
+Asumsi Claude untuk dispenser virtual (05-12-2026):
+- Satu halaman per pasien; memasangkan halaman baru mencabut yang lama. Kode pasangan 6 angka, berlaku 10 menit, disimpan di memori relay.
+- Selama halaman terbuka, bunyi kotak simulasi diputar di halaman, bukan di tablet.
+- "Atur ulang demo" (halaman dan aplikasi) mengembalikan kotak simulasi ke siaga, listrik USB, kartrid 12, dalam jangkauan; kantong hari ini dilupakan hanya di mode demo.
+- Batas waktu roller di halaman dipersingkat (±3,5 s, firmware 8 s) agar demo tidak menunggu lama.
+- `KotakService` berjalan sebagai `connectedDevice` untuk dispenser virtual (izin `CHANGE_NETWORK_STATE` ditambahkan agar tidak butuh izin Bluetooth).
+
 ## 6. Menunggu dari saya
 - Untuk demo: laptop, HP pasien, dan HP/laptop PMO di satu WiFi atau hotspot; port 8787 dibuka di firewall laptop.
 - Cek usulan Claude (24-11-2026): nama aplikasi "Tuntas", nilai dan teks di `aturan_program.json` (`status_nilai` "USULAN"), lalu ganti `status_nilai` ke FINAL bila setuju. Teks persetujuan di `app/src/main/assets/persetujuan.md` kini usulan Claude (25-11-2026), menunggu dicek; bila aplikasi dipakai pasien sungguhan, teks ini perlu ditinjau komite etik bersama protokol ujinya (PRD bagian 13).
@@ -148,8 +159,10 @@ Asumsi Claude di Tahap 2b:
 - Dosis yang jadi TERLEWAT diperiksa lewat alarm di batas terlewat. Bila Android menahan aplikasi di latar (lihat Xiaomi di atas), ESKALASI baru terkirim saat aplikasi bangun lagi.
 - Lama pengobatan sudah dicek (24-11-2026) ke Juknis Penatalaksanaan TB Sensitif Obat (Kepdirjen P2 HK.02.02/C/5401/2025, hlm. 51–53): 2HRZE/4HR setiap hari, 1 bulan pengobatan = 28 hari, jadi 56 + 112 = 168 hari. Pasien dengan paduan 4 bulan (2HPMZ/2HPM) atau TB ekstra paru berat (9–12 bulan) butuh `total_hari` lain; aplikasi hanya punya satu nilai untuk semua pasien.
 
+- Coba dispenser virtual di tablet sesuai `docs/demo_dispenser_virtual.md`, termasuk 5–10 menit dengan layar mati, lalu laporkan hasilnya agar dicatat di `docs/hasil_uji.md`.
+
 ## 8. Terakhir diperbarui
-25-11-2026, sesudah tautan BLE ke kotak asli di ESP32 DevKit diuji dan cabang `tautan-ble` digabung ke `main`
+05-12-2026, dispenser virtual (cabang `dispenser-virtual`, belum digabung). Sebelumnya: 25-11-2026, tautan BLE ke kotak asli
 
 - Kotak bertutup diganti dispenser kantong (02-12-2026; build lokal: 136 tes unit lulus, tes relay lulus, firmware dikompilasi untuk DevKit, belum dijalankan di papan). Protokol v3: `DOSE_TAKEN` (sidik jari pasien cocok, satu kantong lewat sinar IR, diangkat dari baki) menggantikan `LID_OPEN`/`LID_CLOSE` dan menjadi satu-satunya catatan "Sudah diminum (kotak)"; kejadian baru `FP_REJECTED`, `JAM`, `REFILLED`, `COMPLAINT`, `CARTRIDGE_EMPTY`; STATUS memuat sisa kantong dan listrik padam. Kotak memberi satu kantong per hari mulai awal jendela minum. Migrasi `pasien.db` 4 ke 5 mengubah catatan `LID_OPEN` lama menjadi dosis dari kotak. Teks persetujuan menyebut sidik jari (hanya disimpan di sensor kotak). Diuji di tablet Xiaomi (mode demo, kotak simulasi) 02-12-2026 21.10–21.16 WIB:
   - migrasi berjalan, riwayat lama tetap; Beranda "Dosis terakhir diambil", "Kartrid: 12 kantong";

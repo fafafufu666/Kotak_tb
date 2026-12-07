@@ -15,6 +15,7 @@ import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { initPush, push } from './push.mjs';
+import { dispenserRoutes } from './dispenser.mjs';
 
 const PORT = Number(process.env.PORT ?? 8787);
 // Home-network only for now: requests from public addresses are refused. LAN_ONLY=0 lifts it
@@ -443,6 +444,9 @@ const routes = {
     return undefined; // response stays open
   },
 };
+
+// The virtual dispenser for demos (dispenser.mjs): its page at /dispenser and its message routes.
+Object.assign(routes, dispenserRoutes({ db, HttpError, body, wearerAuth, sha, newToken, str, now }));
 
 function match(method, path) {
   for (const [key, handler] of Object.entries(routes)) {

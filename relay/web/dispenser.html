@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#b45309">
+<title>Dispenser virtual Tuntas (simulasi)</title>
+<link rel="icon" href="data:,">
+<!-- Dispenser virtual untuk peragaan: badan dispenser (lampu, bunyi, layar, sidik jari, sensor tangan,
+     roller, sinar IR, baki, tombol keluhan, sakelar baterai) di halaman ini; otaknya kotak simulasi di
+     aplikasi pasien (kotak/KotakSimulasi.kt), lewat relay (relay/dispenser.mjs).
+     Bentuk 3D = model CAD hardware/dispenser/step/assembled.step (pilihan pemilik proyek 05-12-2026),
+     diubah menjadi mesh oleh hardware/dispenser/export_web.mjs. Three.js r170 dan model disajikan
+     relay dari /dispenser/aset/, jadi tidak perlu internet. Tata letak meniru gaya viewer "ronde 1":
+     preset kamera dan Inspect di kiri, model di tengah, data di kanan, strip fase di bawah. -->
+<style>
+:root{--latar:#eef4f9;--vp:#e9f1f8;--pnl:rgba(255,255,255,.93);--garis:#d5e1ea;--teks:#13222b;--redup:#5b6b75;--aksen:#2e9e44;--aksen2:#e3f4e6;--aksenTeks:#1d6b2d;--hijau:#2e9e44;--hijau2:#e8f6ea;--buruk:#d32f2f;--waspada:#b26a00;--virtual:#b45309}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--latar);color:var(--teks);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--garis);background:#fff;border-radius:10px;padding:9px 11px;min-height:44px;text-align:left}
+button:disabled{opacity:.4;cursor:default}
+button.utama{background:var(--aksen);border-color:var(--aksen);color:#fff;font-weight:700}
+button.bahaya{border-color:#f0b6b6;color:var(--buruk)}
+button:focus-visible{outline:2px solid var(--aksen);outline-offset:2px}
+.pita{position:sticky;top:0;z-index:6;background:var(--virtual);color:#fff;text-align:center;font-weight:700;letter-spacing:.04em;padding:5px 8px;padding-top:max(5px,env(safe-area-inset-top))}
+.pita small{display:block;font-weight:500;letter-spacing:0;opacity:.92}
+header{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--garis)}
+header h1{font-size:20px;margin:0;letter-spacing:.06em;font-weight:800}
+header h1 span{color:var(--aksen)}
+header .sub{color:var(--redup);font-size:12px;margin-right:auto}
+.chip{font-size:12px;border-radius:999px;padding:3px 9px;border:1px solid var(--garis);background:#f7f9fa;white-space:nowrap}
+.chip.ok{background:var(--hijau2);border-color:#a8d8b0;color:#1d6b2d}
+.chip.no{background:#fdecea;border-color:#f3b8b2;color:#c62828}
+.chip.wa{background:#fff4e0;border-color:#f1cf94;color:#b26a00}
+/* viewport dan panelnya */
+.panggung{position:relative}
+.vpWadah{position:relative;min-width:0}
+.vp{position:relative;height:min(78vh,820px);min-height:520px;background:#dde9f2;border-bottom:1px solid var(--garis);overflow:hidden;touch-action:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+#hsSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#hsLbl{position:absolute;inset:0;pointer-events:none}
+.hl{position:absolute;font-size:11px;background:rgba(255,255,255,.96);border:1px solid #bcd3c2;box-shadow:0 1px 3px rgba(19,34,43,.12);border-radius:5px;padding:2px 6px;white-space:nowrap;transform:translateY(-50%)}
+.hl b{color:var(--teks);font-weight:600}.hl i{font-style:normal;color:var(--aksenTeks);font-weight:700;margin-left:5px}
+.hl .belum{display:block;color:var(--waspada);font-size:10px}
+.hl.kiri{transform:translate(-100%,-50%)}
+.mode{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;gap:6px;z-index:3}
+.mode span{font-size:11px;font-weight:700;letter-spacing:.12em;padding:3px 9px;border-radius:4px;background:rgba(232,246,234,.95);border:1px solid var(--aksen);color:var(--aksenTeks)}
+.muat{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--redup);font-size:15px;z-index:2;text-align:center;padding:20px}
+.pnl{position:absolute;z-index:3;background:var(--pnl);border:1px solid var(--garis);border-radius:10px;padding:10px;backdrop-filter:blur(4px)}
+.pnl h3{margin:0 0 6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--redup);font-weight:700}
+.pnl h3+h3,.pnl .sek{margin-top:12px}
+.kiri-atas{left:12px;top:12px;width:212px}
+.kanan-atas{right:12px;top:12px;width:258px;max-height:calc(100% - 150px);overflow:auto}
+.bawah{left:50%;bottom:12px;transform:translateX(-50%);width:min(760px,calc(100% - 24px));display:grid;grid-template-columns:auto 1fr auto;gap:6px 12px;align-items:center}
+.preset{display:flex;flex-direction:column;gap:3px}
+.preset button,.saklar button{width:100%;min-height:32px;padding:5px 8px;font-size:12.5px;border-radius:6px;background:transparent;border-color:transparent;display:flex;gap:8px;align-items:center;border-left:2px solid transparent}
+.preset button i{font-style:normal;color:var(--redup);font-size:11px;width:14px}
+.preset button.on,.saklar button.on{background:var(--aksen2);border-left-color:var(--aksen);color:var(--aksenTeks);font-weight:600}
+.saklar button::after{content:"";margin-left:auto;width:26px;height:14px;border-radius:9px;background:#d5dde2;box-shadow:inset -12px 0 0 2px #fff}
+.saklar button.on::after{background:var(--aksen);box-shadow:inset 12px 0 0 2px #fff}
+.azel{font:11px ui-monospace,Menlo,monospace;color:var(--redup);margin-top:6px;display:flex;gap:10px}
+.azel b{color:var(--teks);font-weight:600}
+.meter{display:flex;flex-direction:column;align-items:center}
+.meter svg{width:180px;height:100px}
+.meter .angka{font:700 28px/1 system-ui;margin-top:-56px}
+.meter .sat{font-size:11px;color:var(--redup);margin:22px 0 4px}
+.bar{margin:6px 0}
+.bar .atas{display:flex;justify-content:space-between;font-size:12px}
+.bar .atas b{font-variant-numeric:tabular-nums}
+.bar .rel{height:5px;background:#e1e9ef;border-radius:3px;margin-top:3px;overflow:hidden}
+.bar .isi{height:100%;width:0;background:var(--aksen);border-radius:3px;transition:width .3s}
+.bar.oranye .isi{background:var(--waspada)}
+.kotakan{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:4px}
+.kotakan span{font-size:10px;letter-spacing:.06em;text-align:center;padding:4px 2px;border:1px solid var(--garis);border-radius:4px;color:var(--redup)}
+.kotakan span.on{background:var(--aksen);border-color:var(--aksen);color:#fff;font-weight:700}
+.kotakan span.on.merah{background:var(--buruk);border-color:var(--buruk)}
+.spek{font-size:12px}
+.spek div{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid #e5ecf1}
+.spek div:last-child{border-bottom:0}
+.spek b{font-variant-numeric:tabular-nums;text-align:right}
+.sumber{font-size:10px;color:var(--redup);border:1px solid #d5dde2;border-radius:4px;padding:0 4px;margin-left:4px;white-space:nowrap}
+.sumber.contoh{color:var(--waspada);border-color:#f1cf94;background:#fff4e0}
+#bDosis{min-height:52px;min-width:52px;border-radius:50%;padding:0;text-align:center;font-size:20px}
+.fase{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fase .label{display:flex;justify-content:space-between;font-size:11px;letter-spacing:.08em;color:var(--redup)}
+.fase .label b{color:var(--teks);font-weight:700}
+.strip{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.strip div{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:#8a98a2;text-align:center;padding-bottom:3px;border-bottom:3px solid #dbe4ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.strip div.lewat{color:var(--aksenTeks);border-bottom-color:#a8d8b0}
+.strip div.on{color:var(--teks);font-weight:700;border-bottom-color:var(--aksen)}
+.strip div.on.merah{border-bottom-color:var(--buruk)}
+.rel2{position:relative;height:16px;margin:0 6px}
+.rel2::before{content:"";position:absolute;left:0;right:0;top:7px;height:2px;background:#cfdbe4}
+.rel2 .tik{position:absolute;top:3px;width:1px;height:10px;background:#9fb0bc}
+.rel2 .tik span{position:absolute;top:10px;left:50%;transform:translateX(-50%);font-size:9px;color:var(--redup);white-space:nowrap}
+.wajik{position:absolute;top:2px;width:12px;height:12px;background:var(--aksen);transform:translateX(-50%) rotate(45deg);transition:left .12s linear}
+#bSlow{min-height:34px;padding:5px 10px;font-size:11px;letter-spacing:.1em;font-weight:700;border-radius:6px}
+#bSlow.on{background:var(--aksen2);border-color:var(--aksen);color:var(--aksenTeks)}
+.petunjukKecil{position:absolute;left:12px;bottom:12px;z-index:2;font-size:10.5px;color:#7a8a94;line-height:1.5}
+/* kontrol di bawah viewport */
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;padding:12px;max-width:1400px;margin:0 auto}
+.kartu{background:#fff;border:1px solid var(--garis);border-radius:12px;padding:12px}
+.kartu h2{font-size:11px;margin:0 0 8px;color:var(--redup);text-transform:uppercase;letter-spacing:.14em}
+.kisi{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kisi button{display:flex;flex-direction:column;gap:2px}
+.kisi button small{color:var(--redup);font-size:12px}
+.kisi button.utama small{color:#e7f7ea}
+.pesan{min-height:24px;font-weight:600;margin-bottom:6px}
+.pesan.ok{color:#1d6b2d}.pesan.no{color:#c62828}.pesan.wa{color:#b26a00}
+.baris{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed #e5eaee;font-size:13.5px}
+.baris:last-child{border-bottom:0}
+.baris b{text-align:right;max-width:64%}
+.tag{font-size:11px;border-radius:5px;padding:1px 5px;background:#eef2f5;color:var(--redup);margin-left:4px;display:inline-block}
+.tag.belum{background:#fff1dc;color:var(--waspada)}
+.tukar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0}
+.tukar input{width:46px;height:26px;accent-color:var(--aksen)}
+details summary{cursor:pointer;font-weight:600}
+ol,ul{padding-left:20px;margin:6px 0}
+li{margin:3px 0}
+code{background:#eef2f5;border-radius:4px;padding:0 4px}
+.lapis{position:fixed;inset:0;z-index:10;background:rgba(19,34,43,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.lapis .kartu{max-width:420px;width:100%}
+.lapis input{font:inherit;font-size:28px;letter-spacing:.3em;text-align:center;width:100%;padding:10px;border:1px solid var(--garis);border-radius:12px;margin:8px 0;background:#fff;color:var(--teks)}
+.hide{display:none!important}
+.log{font:12px/1.4 ui-monospace,Menlo,monospace;max-height:150px;overflow:auto;background:#f7f9fa;border-radius:8px;padding:6px}
+
+/* Contoh A: satu layar di tablet mendatar (>=1000 px); di layar kecil tetap bertumpuk dan digulir. */
+.samping{background:#fff;display:flex;flex-direction:column;gap:14px;padding:14px}
+.samping h2,.samping h3{margin:0 0 6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--redup);font-weight:700}
+.langkah{border:2px solid var(--aksen);border-radius:14px;padding:12px;background:#f4fbf5}
+.langkahJudul{font-size:19px;font-weight:700;margin-bottom:4px}
+.langkah .kisi{grid-template-columns:1fr 1fr}
+.kisi button.tolak{color:var(--buruk);border-color:#f0c2c2}
+.ubin{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ubin1{background:#f5f8fa;border-radius:12px;padding:10px}
+.ubin .meter svg{width:140px;height:78px}
+.ubin .meter .angka{font-size:24px;margin-top:-44px}
+.ubin .meter .sat{margin:16px 0 0}
+.bar b.besar{display:block;font:700 22px/1.2 system-ui;font-variant-numeric:tabular-nums;margin:2px 0}
+.tombolLaci{display:flex;flex-direction:column;gap:8px;margin-top:auto}
+.tombolLaci button{display:flex;flex-direction:column;gap:2px;font-weight:600}
+.tombolLaci button small{font-weight:400;color:var(--redup);font-size:12px}
+.laciKepala{display:none}
+.kamera .preset{flex-direction:row;flex-wrap:wrap}
+.kamera .preset button{width:auto;border-left:0;border-radius:8px;min-height:38px;padding:5px 10px}
+.kamera .preset button.on{border-left:0}
+.kamera{left:12px;top:12px;max-width:calc(100% - 160px);padding:5px}
+.inspect{right:12px;top:12px;width:220px;padding:5px}
+.judulInspect{width:100%;min-height:38px;border:0;background:transparent;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--redup);display:flex;justify-content:space-between;align-items:center;padding:4px 8px}
+.inspect.buka .judulInspect span{display:inline-block;transform:rotate(180deg)}
+@media (min-width:1000px){
+  body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  .panggung{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px}
+  .vpWadah{height:100%;min-height:0}
+  .vp{height:100%;min-height:0;border-bottom:0}
+  .samping{border-left:1px solid var(--garis);overflow:auto}
+  .kamera h3,.kamera .azel,.petunjukKecil{display:none}
+  .kamera .preset button{font-size:12.5px;padding:4px 9px;min-height:36px}
+  .kamera .preset button i{display:none}
+  .inspect{width:auto;min-width:130px}
+  .inspect.buka{width:220px}
+  .inspect:not(.buka) .saklar{display:none}
+  .bawah{width:min(760px,calc(100% - 24px))}
+  main#laci{position:fixed;top:0;right:0;bottom:0;width:440px;max-width:100%;z-index:8;display:flex;flex-direction:column;gap:12px;overflow:auto;background:var(--latar);border-left:1px solid var(--garis);box-shadow:-12px 0 30px rgba(19,34,43,.14);transform:translateX(105%);transition:transform .22s ease;margin:0;max-height:none}
+  body.laci-buka main#laci{transform:none}
+  main#laci .kartu{scroll-margin-top:64px}
+  .laciKepala{display:flex;justify-content:space-between;align-items:center;position:sticky;top:-12px;background:var(--latar);padding:4px 0;z-index:1}
+}
+@media (max-width:999px){
+  .tombolLaci{display:none}
+}
+/* layar kecil: panel keluar dari viewport */
+@media (max-width:980px){
+  .vp{height:auto;min-height:0;aspect-ratio:1/1;max-height:80vh}
+  .pnl{position:static;width:auto;max-height:none;transform:none;margin:10px 12px 0}
+  .petunjukKecil{display:none}
+  .bawah{width:auto;order:-1}
+  .wadahPanel{display:flex;flex-direction:column}
+  .strip div{font-size:0;padding-bottom:0}
+}
+  /* Di dalam aplikasi: bagian khusus relay disembunyikan. */
+  .dalam-apk .hanya-relay { display: none !important; }
+  body:not(.dalam-apk) .hanya-apk { display: none !important; }
+#catatanGrafis { position: absolute; left: 12px; bottom: 150px; z-index: 6; background: rgba(19,34,43,.86); color: #fff;
+  font-size: 12px; padding: 7px 11px; border-radius: 10px; opacity: 0; transition: opacity .4s; pointer-events: none; }
+#catatanGrafis.tampak { opacity: 1; }
+</style>
+<script type="importmap">{"imports":{"three":"/dispenser/aset/three.module.min.js"}}</script>
+</head>
+<body>
+<div class="pita">DISPENSER VIRTUAL / SIMULASI<small>Peragaan. Ini bukan dispenser fisik; otaknya kotak simulasi di aplikasi.</small></div>
+<header>
+  <h1>TUNTAS<span>·D1</span></h1>
+  <span class="sub">Model CAD <code>assembled.step</code> · otak: kotak simulasi di APK</span>
+  <span class="chip" id="cRelay">Relay: …</span>
+  <span class="chip" id="cApk">APK: …</span>
+  <span class="chip" id="cBle">Bluetooth: …</span>
+</header>
+
+<div class="panggung">
+<div class="vpWadah">
+<div class="vp" id="vp">
+  <canvas id="cv" aria-label="Model 3D dispenser dari CAD; seret untuk memutar"></canvas>
+  <svg id="hsSvg"></svg>
+  <div id="hsLbl"></div>
+  <div class="muat" id="muat">Memuat model CAD…</div>
+  <div class="mode" id="mode"></div>
+  <div class="petunjukKecil" id="petunjukKecil">Seret: orbit · klik kanan / dua jari: geser<br>Gulir / cubit: zoom · klik ganda: fokus</div>
+</div>
+<div class="wadahPanel" id="wadahPanel">
+  <aside class="pnl kamera" id="pnlKiri" aria-label="Kamera">
+    <h3>Kamera</h3>
+    <div class="preset" id="preset"></div>
+    <div class="azel">AZ <b id="az">0°</b> EL <b id="el">0°</b></div>
+  </aside>
+  <aside class="pnl inspect" id="pnlInspect" aria-label="Inspect">
+    <button class="judulInspect" id="bInspect" aria-expanded="false" aria-controls="saklar">Inspect <span aria-hidden="true">▾</span></button>
+    <div class="saklar" id="saklar">
+      <button data-s="potong">Potongan A–A</button>
+      <button data-s="hotspot" class="on">Hotspots</button>
+      <button data-s="label">Label & ukuran</button>
+      <button data-s="ikuti" class="on">Follow-cam saat dosis keluar</button>
+      <button data-s="kualitas" class="on" title="Bayangan, garis tepi, dan resolusi penuh. Matikan bila gerakan tersendat.">Grafis kualitas tinggi</button>
+    </div>
+  </aside>
+  <div class="pnl bawah" id="pnlBawah">
+    <button class="utama" id="bDosis" title="Jalankan satu dosis: sidik jari, tangan, ambil" aria-label="Jalankan satu dosis">▶</button>
+    <div class="fase">
+      <div class="label"><span>SIKLUS SATU DOSIS</span><b id="faseNama">SIAGA</b></div>
+      <div class="strip" id="strip"></div>
+      <div class="rel2" id="rel2"></div>
+    </div>
+    <button id="bSlow">SLOW-MO</button>
+  </div>
+</div>
+</div>
+<aside class="samping" id="samping">
+  <section class="langkah">
+    <h2>Langkah pasien berikutnya</h2>
+    <div class="langkahJudul" id="langkahJudul">Menunggu aplikasi…</div>
+    <div class="pesan" id="pesan" role="status" aria-live="polite">Menunggu sambungan…</div>
+    <div class="kisi">
+      <button class="utama" id="bJari">Pindai sidik jari<small>jari pasien terdaftar</small></button>
+      <button id="bJariLain" class="tolak">Sidik jari lain<small>bukan pasien</small></button>
+      <button id="bTangan">Ulurkan tangan<small>ke ceruk, di bawah sensor</small></button>
+      <button id="bAmbil">Ambil kantong<small>dari baki</small></button>
+    </div>
+  </section>
+  <section class="ubin">
+    <div class="ubin1">
+      <h3>Kartrid <span class="sumber">dari aplikasi</span></h3>
+      <div class="meter">
+        <svg viewBox="0 0 180 100" aria-hidden="true">
+          <path d="M18 92 A72 72 0 0 1 162 92" fill="none" stroke="#e1e9ef" stroke-width="10" stroke-linecap="round"/>
+          <path id="mBusur" d="M18 92 A72 72 0 0 1 162 92" fill="none" stroke="#2e9e44" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>
+          <text x="14" y="99" fill="#5b6b75" font-size="9">0</text><text x="159" y="99" fill="#5b6b75" font-size="9">15</text>
+          <line id="mLim" x1="0" y1="0" x2="0" y2="0" stroke="#d32f2f" stroke-width="2"/>
+        </svg>
+        <div class="angka" id="mAngka">–</div>
+        <div class="sat">kantong</div>
+      </div>
+    </div>
+    <div class="ubin1">
+      <div class="bar"><div class="atas"><span>Dosis tercatat <span class="sumber">dari aplikasi</span></span></div><b class="besar" id="bDosisTxt">–</b><div class="rel"><div class="isi" id="bDosisIsi"></div></div></div>
+      <div class="bar oranye"><div class="atas"><span>Kantong di baki</span><b id="bBakiTxt">–</b></div><div class="rel"><div class="isi" id="bBakiIsi"></div></div></div>
+    </div>
+  </section>
+  <section>
+    <h3>Keadaan dispenser</h3>
+    <div class="kotakan" id="kotakan"></div>
+  </section>
+  <section class="tombolLaci">
+    <button id="bSkenario" aria-controls="laci">Skenario khusus<small>macet · kosong · padam · jauh · keluhan</small></button>
+    <button id="bInfo" aria-controls="laci">Data teknis dan petunjuk<small>spesifikasi CAD, belum dibuat, catatan</small></button>
+  </section>
+</aside>
+</div>
+
+<main id="laci" aria-label="Skenario dan info">
+    <div class="laciKepala"><b>Skenario dan info</b><button id="bTutupLaci" aria-label="Tutup">Tutup</button></div>
+    <div class="kartu" id="kartuSkenario">
+      <h2>Uji keadaan khusus</h2>
+      <div class="saklar"><label for="tJauh">HP di luar jangkauan Bluetooth<br><small class="tag">catatan disimpan di dispenser, dikirim dengan waktu asli</small></label><input type="checkbox" id="tJauh"></div>
+      <div class="saklar"><label for="tMacet">Roller macet pada dosis berikutnya<br><small class="tag">kantong tidak lewat sinar IR</small></label><input type="checkbox" id="tMacet"></div>
+      <div class="kisi">
+        <button id="bBebas">Atasi macet<small>petugas</small></button>
+        <button id="bIsi">Isi ulang kartrid<small>petugas, 15 kantong</small></button>
+        <button id="bKosong">Kosongkan kartrid<small>uji kartrid kosong</small></button>
+        <button class="bahaya" id="bKeluhan">Tombol keluhan<small>merah, di sisi kanan</small></button>
+        <button id="bPadam">Listrik padam<small>kenop/baterai, lihat catatan</small></button>
+        <button id="bReset">Atur ulang demo<small>dispenser siap lagi</small></button>
+      </div>
+    </div>
+
+    <div class="kartu" id="kartuSpek">
+      <h2>Spesifikasi <span class="sumber">dari CAD</span></h2>
+      <div class="spek" id="spek"><div><span>Menunggu model…</span></div></div>
+    </div>
+
+    <div class="kartu">
+      <h2>Dispenser sekarang</h2>
+      <div id="info"></div>
+    </div>
+
+    <div class="kartu">
+      <h2>Belum dibuat</h2>
+      <ul id="belum"></ul>
+    </div>
+
+    <div class="kartu">
+      <details id="petunjuk">
+        <summary>Petunjuk demo</summary>
+        <p class="hanya-apk">Versi satu tablet: halaman ini berjalan di dalam aplikasi dan tersambung langsung ke kotak simulasi, tanpa laptop, relay, atau WiFi. Kembali ke aplikasi dengan tombol Kembali. Langkah 1–3 di bawah hanya untuk versi dua perangkat.</p>
+        <ol>
+          <li>Laptop menjalankan relay (<code>cd relay && npm start</code>). Laptop, tablet pasien, dan perangkat halaman ini di <b>satu WiFi</b> (atau hotspot HP); port 8787 dibuka di firewall laptop.</li>
+          <li>Di tablet pasien: Pengaturan → Relay → <i>Cari relay di WiFi ini</i>. Lalu kartu <b>Dispenser virtual</b> → nyalakan → <i>Buat kode pasangan</i>.</li>
+          <li>Di perangkat ini buka <code>http://&lt;alamat laptop&gt;:8787/dispenser</code>, ketik kodenya. Ketuk layar sekali agar suara aktif.</li>
+          <li>Tampilan 3D: preset kamera di kiri atas (tombol 1–6 di papan ketik), Inspect di kanan atas, langkah pasien dan data di panel kanan, siklus dosis di bawah. Seret untuk memutar, dua jari untuk menggeser, cubit untuk zoom. Tombol ▶ menjalankan satu dosis berurutan (sidik jari, tangan, ambil). Follow-cam memindahkan kamera ke potongan samping saat kantong keluar; Slow-Mo memperlambat gerakan di halaman ini.</li>
+          <li>Mode demo di tablet (Pengaturan → Mode demo) membantu: lompat ke hari, majukan jam ke jam minum, atau "Picu alarm kotak".</li>
+          <li>Alur satu dosis: lampu dan bunyi → <b>Pindai sidik jari</b> → <b>Ulurkan tangan</b> → kantong keluar lewat sinar IR → <b>Ambil kantong</b> → tablet menampilkan "Sudah diminum (kotak)".</li>
+          <li>Skenario lain: sidik jari lain (ditolak); kartrid kosong; roller macet lalu atasi; HP di luar jangkauan, ambil dosis, lalu sambungkan lagi (waktu tetap waktu asli); tombol keluhan; listrik padam.</li>
+          <li>Sesudah latihan: <b>Atur ulang demo</b> di halaman ini dan di tablet.</li>
+        </ol>
+        <p><b>Agar tablet tetap bekerja saat layar mati (Xiaomi/HyperOS):</b></p>
+        <ul>
+          <li>Info aplikasi Tuntas → Penghemat baterai → <b>Tanpa batasan</b>.</li>
+          <li><b>Mulai otomatis</b> (Autostart) dinyalakan.</li>
+          <li>Kunci Tuntas di daftar aplikasi terbaru (tekan lama → gembok).</li>
+          <li>Jangan pakai mode hemat daya. Notifikasi tetap "Dispenser virtual (simulasi) aktif" harus terlihat.</li>
+          <li>Bila chip <b>APK</b> di atas merah, buka aplikasi di tablet sekali; sambungan pulih sendiri.</li>
+        </ul>
+        <p><b>Risiko yang sudah diketahui:</b> izin layar penuh Xiaomi mati lagi sesudah pembaruan APK; alamat relay berubah bila ganti WiFi; halaman ini dan halaman PMO masih <code>http</code> di jaringan lokal.</p>
+      </details>
+    </div>
+
+    <div class="kartu">
+      <details>
+        <summary>Catatan kejadian (halaman ini)</summary>
+        <div class="log" id="log"></div>
+      </details>
+      <p class="hanya-relay" style="margin:8px 0 0"><button id="bLepas" class="bahaya">Lupakan pasangan di perangkat ini</button></p>
+    </div>
+</main>
+
+<div class="lapis hide" id="pasang">
+  <div class="kartu">
+    <h2>Pasangkan dengan aplikasi</h2>
+    <p>Di tablet pasien: Pengaturan → <b>Dispenser virtual</b> → nyalakan → <i>Buat kode pasangan</i>. Ketik 6 angkanya di sini.</p>
+    <input id="kode" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000" aria-label="Kode pasangan">
+    <div class="pesan no" id="pesanPasang"></div>
+    <button class="utama" id="bPasang" style="width:100%">Pasangkan</button>
+  </div>
+</div>
+<div class="lapis hide" id="suara">
+  <div class="kartu" style="text-align:center">
+    <h2>Ketuk untuk mulai</h2>
+    <p>Browser hanya mengizinkan bunyi alarm setelah layar diketuk sekali.</p>
+    <button class="utama" id="bSuara" style="width:100%;text-align:center">Mulai dispenser virtual</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from '/dispenser/aset/OrbitControls.js';
+import { RoomEnvironment } from '/dispenser/aset/RoomEnvironment.js';
+// ------------------------------------------------------------------------------------------
+// Keadaan halaman
+// ------------------------------------------------------------------------------------------
+const $ = (id) => document.getElementById(id);
+// Di dalam aplikasi (DispenserLokalActivity): jembatan langsung ke kotak simulasi, tanpa relay.
+const APK = window.TuntasApk || null;
+if (APK) document.body.classList.add('dalam-apk');
+const S = {
+  token: localStorage.getItem('tuntas_dispenser_token'),
+  nama: '', relay: false, apk: false, k: null, kDiterima: 0,
+  hasilId: 0, menunggu: null, macetBerikut: false, keluarTimer: null,
+  log: [], diambilT: -1e9,
+};
+const KAPASITAS = 15; // poros kartrid muat ±15 kantong (hardware/dispenser/README.md); model CAD menggambar 10
+
+function catat(t) {
+  const j = new Date().toLocaleTimeString('id-ID', { hour12: false });
+  S.log.unshift(`${j}  ${t}`);
+  S.log.length = Math.min(S.log.length, 60);
+  $('log').textContent = S.log.join('\n');
+}
+function pesan(t, jenis = '') { const e = $('pesan'); e.textContent = t; e.className = 'pesan ' + jenis; }
+
+// ------------------------------------------------------------------------------------------
+// Relay: pasangan, aliran keadaan, sensor
+// ------------------------------------------------------------------------------------------
+async function api(method, path, body) {
+  const r = await fetch(path, {
+    method, headers: { 'Content-Type': 'application/json', ...(S.token ? { Authorization: 'Bearer ' + S.token } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || 'HTTP ' + r.status); e.status = r.status; throw e; }
+  return j;
+}
+
+let es = null;
+async function mulai() {
+  if (APK) {
+    const h = JSON.parse(APK.siap());
+    S.nama = h.nama; S.relay = true; S.apk = true;
+    if (h.keadaan) terima(h.keadaan);
+    catat('di dalam aplikasi: tersambung langsung ke kotak simulasi');
+    pesan('Tersambung langsung ke kotak simulasi di aplikasi ini.', 'ok');
+    tampilChip(); tampil();
+    return;
+  }
+  if (!S.token) { $('pasang').classList.remove('hide'); $('kode').focus(); return; }
+  try {
+    const r = await api('GET', '/v1/dispenser/saya');
+    S.nama = r.nama;
+  } catch (e) {
+    if (e.status === 401) { lupakan(); return; }
+    S.relay = false; tampilChip(); setTimeout(mulai, 3000); return;
+  }
+  bukaAliran();
+}
+
+function bukaAliran() {
+  if (es) es.close();
+  es = new EventSource('/v1/dispenser/stream?t=' + encodeURIComponent(S.token));
+  es.addEventListener('open', () => { S.relay = true; tampilChip(); });
+  es.addEventListener('error', () => {
+    S.relay = false; tampilChip();
+    // Token dicabut (dipasangkan ulang di perangkat lain): cek, lalu minta kode baru.
+    api('GET', '/v1/dispenser/saya').catch((e) => { if (e.status === 401) lupakan(); });
+  });
+  es.addEventListener('hello', (m) => {
+    const d = JSON.parse(m.data);
+    S.nama = d.nama; S.apk = d.apkTersambung;
+    if (d.keadaan) terima(d.keadaan);
+    catat('tersambung ke relay; APK ' + (S.apk ? 'tersambung' : 'belum tersambung'));
+    tampilChip(); tampil();
+  });
+  es.addEventListener('apk', (m) => { S.apk = JSON.parse(m.data).tersambung; catat('APK ' + (S.apk ? 'tersambung' : 'terputus')); tampilChip(); tampil(); });
+  es.addEventListener('keadaan', (m) => { terima(JSON.parse(m.data)); });
+  es.addEventListener('bunyi', (m) => { const p = JSON.parse(m.data).pola; bunyi(p); });
+}
+
+function lupakan() {
+  if (es) es.close();
+  S.token = null; localStorage.removeItem('tuntas_dispenser_token');
+  S.k = null; S.relay = false; S.apk = false; tampilChip(); tampil();
+  $('pasang').classList.remove('hide');
+}
+
+$('bPasang').onclick = async () => {
+  const code = $('kode').value.replace(/\D/g, '');
+  if (code.length !== 6) { $('pesanPasang').textContent = 'Kode terdiri dari 6 angka.'; return; }
+  try {
+    S.token = null;
+    const r = await api('POST', '/v1/dispenser/pasang', { code });
+    S.token = r.token; S.nama = r.nama;
+    localStorage.setItem('tuntas_dispenser_token', r.token);
+    $('pasang').classList.add('hide');
+    $('pesanPasang').textContent = '';
+    catat('dipasangkan dengan aplikasi (' + r.nama + ')');
+    bukaAliran();
+  } catch (e) {
+    $('pesanPasang').textContent = e.status === 404 ? 'Kode tidak ditemukan atau sudah kedaluwarsa. Buat kode baru di aplikasi.' : 'Relay tidak bisa dihubungi. Cek WiFi dan alamat.';
+  }
+};
+$('kode').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('bPasang').click(); });
+$('bLepas').onclick = lupakan;
+
+/** Satu kata sensor ke kotak simulasi di aplikasi (kata yang sama dengan perintah serial firmware). */
+async function sensor(perintah) {
+  catat('sensor: ' + perintah);
+  if (APK) {
+    const id = APK.sensor(perintah);
+    S.menunggu = { id, perintah };
+    return id;
+  }
+  try {
+    const r = await api('POST', '/v1/dispenser/sensor', { perintah });
+    S.apk = r.apkTersambung; tampilChip();
+    if (!r.apkTersambung) pesan('APK tidak tersambung: buka aplikasi di tablet.', 'no');
+    S.menunggu = { id: r.id, perintah };
+    return r.id;
+  } catch (e) {
+    pesan(e.status === 401 ? 'Pasangan dicabut. Pasangkan lagi.' : 'Relay tidak bisa dihubungi.', 'no');
+    if (e.status === 401) lupakan();
+    return null;
+  }
+}
+
+// ------------------------------------------------------------------------------------------
+// Keadaan dari aplikasi
+// ------------------------------------------------------------------------------------------
+const NAMA_KEADAAN = {
+  SIAGA: 'Siaga', ALARM: 'Jam minum: lampu dan bunyi', CARI: 'Bunyi cari (FIND)', SIAP: 'Sidik jari diterima: ulurkan tangan',
+  MENGELUARKAN: 'Roller mengeluarkan kantong', DI_BAKI: 'Kantong di baki, belum diambil', MACET: 'Macet', TIDAK_DIKENAL: '?',
+};
+let keadaanLama = null;
+
+function terima(k) {
+  const lama = S.k;
+  S.k = k; S.kDiterima = Date.now();
+  const kk = k.kotak.keadaan;
+  if (kk !== keadaanLama) {
+    catat('keadaan: ' + kk);
+    peralihan(keadaanLama, kk);
+    keadaanLama = kk;
+  }
+  if (k.hasil && k.hasil.id !== S.hasilId) {
+    S.hasilId = k.hasil.id;
+    hasil(k.hasil);
+  }
+  if (lama && lama.kotak.antrean > 0 && k.kotak.antrean === 0 && k.kotak.tersambungHp) {
+    catat('antrean terkirim ke HP');
+  }
+  $('tJauh').checked = !k.dalamJangkauan;
+  tampil();
+}
+
+/** Jawaban kotak atas sensor terakhir. */
+function hasil(h) {
+  const p = h.perintah, r = h.hasil;
+  catat(`hasil "${p}": ${r}`);
+  if (r === 'TIDAK_DIKENAL') return pesan('Perintah tidak dikenal oleh aplikasi.', 'no');
+  if (p === 'jari') {
+    if (r === 'OK') { bunyi('OK'); A.fp = 2; return pesan('Sidik jari cocok. Ulurkan tangan ke ceruk.', 'ok'); }
+    A.fp = 0;
+    return pesan(S.k && S.k.aplikasi && S.k.aplikasi.statusHariIni && /DIMINUM|DIKONFIRMASI/.test(S.k.aplikasi.statusHariIni)
+      ? 'Dosis hari ini sudah diambil. Dispenser memberi satu kantong per hari.'
+      : 'Belum waktunya: jendela minum belum buka, atau dosis hari ini sudah diambil.', 'wa');
+  }
+  if (p === 'jari lain') { bunyi('TOLAK'); A.fp = 3; setTimeout(() => (A.fp = 0), 1500); return pesan('Sidik jari tidak dikenal: ditolak (FP_REJECTED dikirim ke HP).', 'no'); }
+  if (p === 'tangan') {
+    if (r === 'OK') return pesan('Tangan terdeteksi. Roller berputar…', 'ok');
+    A.tangan = 0;
+    if (r === 'KOSONG') { bunyi('TOLAK'); return pesan('Kartrid kosong: tidak ada kantong (CARTRIDGE_EMPTY dikirim ke HP).', 'no'); }
+    return pesan('Pindai sidik jari dulu. Sensor tangan baru aktif sesudah sidik jari diterima.', 'wa');
+  }
+  if (p === 'keluar' && r === 'OK') return pesan('Satu kantong lewat sinar IR dan jatuh ke baki. Ambil kantongnya.', 'ok');
+  if (p === 'macet' && r === 'OK') { bunyi('TOLAK'); return pesan('Roller macet: kantong tidak lewat sinar IR (JAM dikirim ke HP).', 'no'); }
+  if (p === 'ambil') {
+    if (r === 'OK') {
+      const jauh = S.k && !S.k.dalamJangkauan;
+      return pesan(jauh ? 'Kantong diambil. HP di luar jangkauan: catatan disimpan dulu di dispenser.' : 'Kantong diambil. Catatan DOSE_TAKEN dikirim ke HP.', 'ok');
+    }
+    return pesan('Tidak ada kantong di baki.', 'wa');
+  }
+  if (p === 'bebas') return pesan(r === 'OK' ? 'Macet diatasi. Ulurkan tangan lagi.' : 'Dispenser tidak sedang macet.', r === 'OK' ? 'ok' : 'wa');
+  if (p === 'keluhan') { bunyi('OK'); return pesan('Keluhan dikirim ke HP (COMPLAINT). Penerusan ke PMO belum dibuat.', 'wa'); }
+  if (p === 'padam') return pesan('Listrik padam: bendera "pakai baterai" di STATUS. Baterai cadangan belum dirakit.', 'wa');
+  if (p === 'listrik') return pesan('Listrik pulih.', 'ok');
+  if (p.startsWith('isi ')) return pesan(p === 'isi 0' ? 'Kartrid dikosongkan (uji).' : 'Kartrid diisi ulang (REFILLED dikirim ke HP).', 'ok');
+  if (p === 'jangkauan tidak') return pesan('HP di luar jangkauan. Dispenser tetap bekerja dan menyimpan catatan.', 'wa');
+  if (p === 'jangkauan ya') return pesan('HP dalam jangkauan lagi. Catatan yang tersimpan dikirim dengan waktu aslinya.', 'ok');
+  if (p === 'atur-ulang') return pesan('Demo diatur ulang.', 'ok');
+  if (p === 'alarm') return pesan(r === 'OK' ? 'Alarm demo: lampu dan bunyi, seperti saat jam minum.' : 'Dispenser sedang sibuk; alarm demo tidak dibunyikan.', r === 'OK' ? 'ok' : 'wa');
+}
+
+/** Animasi fisik saat keadaan kotak berubah. */
+function peralihan(dari, ke) {
+  if (ke === 'SIAP') { A.fp = 2; A.kantong = 0; }
+  if (ke === 'MENGELUARKAN') {
+    // Badan dispenser: roller berputar, kantong berjalan; sinar IR (halaman ini) melaporkan hasilnya.
+    A.roller = 1; A.kantong = 0.001; A.macet = S.macetBerikut;
+    clearTimeout(S.keluarTimer);
+    S.keluarTimer = setTimeout(() => {
+      if (S.macetBerikut) { S.macetBerikut = false; $('tMacet').checked = false; sensor('macet'); }
+      else sensor('keluar');
+    }, (S.macetBerikut ? 3500 : 1800) / kecepatan());
+  }
+  if (ke === 'DI_BAKI') { A.roller = 0; A.kantong = 1; A.tangan = 0; }
+  if (ke === 'MACET') { A.roller = 0; A.kantong = 0.25; A.tangan = 0; }
+  if (ke === 'SIAGA' || ke === 'ALARM') {
+    if (dari === 'DI_BAKI') { A.angkat = 1; S.diambilT = performance.now(); }
+    A.fp = 0; A.roller = 0; if (dari !== 'DI_BAKI') A.kantong = 0; A.tangan = 0;
+  }
+  ikuti(dari, ke);
+}
+
+// ------------------------------------------------------------------------------------------
+// Tombol
+// ------------------------------------------------------------------------------------------
+$('bJari').onclick = () => { A.jari = 1; setTimeout(() => (A.jari = 0), 1200); sensor('jari'); };
+$('bJariLain').onclick = () => { A.jari = 1; setTimeout(() => (A.jari = 0), 1200); sensor('jari lain'); };
+$('bTangan').onclick = () => { A.tangan = 1; sensor('tangan'); };
+$('bAmbil').onclick = () => { sensor('ambil'); };
+$('bBebas').onclick = () => sensor('bebas');
+$('bIsi').onclick = () => sensor('isi ' + KAPASITAS);
+$('bKosong').onclick = () => sensor('isi 0');
+$('bKeluhan').onclick = () => { A.tombol = performance.now(); sensor('keluhan'); };
+$('bPadam').onclick = () => { A.kenop = performance.now(); sensor(S.k && S.k.kotak.pakaiBaterai ? 'listrik' : 'padam'); };
+$('bReset').onclick = () => {
+  clearTimeout(S.keluarTimer);
+  Object.assign(A, { fp: 0, jari: 0, tangan: 0, roller: 0, kantong: 0, angkat: 0, macet: false });
+  S.macetBerikut = false; $('tMacet').checked = false;
+  sensor('atur-ulang');
+};
+$('tJauh').onchange = (e) => sensor(e.target.checked ? 'jangkauan tidak' : 'jangkauan ya');
+$('tMacet').onchange = (e) => { S.macetBerikut = e.target.checked; };
+
+// ------------------------------------------------------------------------------------------
+// Tampilan teks
+// ------------------------------------------------------------------------------------------
+function tampilChip() {
+  const c = (id, t, cls) => { const e = $(id); e.textContent = t; e.className = 'chip ' + cls; };
+  if (APK) { c('cRelay', 'Di dalam aplikasi', 'ok'); c('cApk', 'Tanpa relay', 'ok'); }
+  else {
+    c('cRelay', S.relay ? 'Relay: tersambung' : 'Relay: terputus', S.relay ? 'ok' : 'no');
+    c('cApk', S.apk ? 'APK: tersambung' : 'APK: tidak tersambung', S.apk ? 'ok' : 'no');
+  }
+  const k = S.k;
+  if (!k) c('cBle', 'Bluetooth: ?', '');
+  else if (!k.dalamJangkauan) c('cBle', `HP jauh · antre ${k.kotak.antrean}`, 'wa');
+  else c('cBle', k.kotak.antrean ? `Bluetooth · antre ${k.kotak.antrean}` : 'Bluetooth: tersambung', 'ok');
+}
+
+/** Jam kotak sekarang (ms), berjalan dari nilai terakhir yang dikirim aplikasi. */
+function jamKotak() {
+  const k = S.k; if (!k || k.kotak.jamKotakMs == null) return null;
+  return k.kotak.jamKotakMs + (Date.now() - S.kDiterima);
+}
+/** Waktu kotak (ms) sebagai jam dan tanggal lokal kotak. */
+function lokal(ms) {
+  const off = (S.k ? S.k.kotak.selisihUtcMenit : 0) * 60000;
+  const d = new Date(ms + off);
+  return { tgl: d.toISOString().slice(0, 10), jam: d.toISOString().slice(11, 16).replace(':', '.') };
+}
+
+function ringkasLayar() {
+  const k = S.k; if (!k) return null;
+  const sekarang = jamKotak();
+  const hariIni = sekarang != null ? lokal(sekarang).tgl : null;
+  const diambil = k.kotak.terakhirDiambilMs != null ? lokal(k.kotak.terakhirDiambilMs) : null;
+  const sudah = diambil && diambil.tgl === hariIni;
+  let baris = '', warna = '#1d6b2d';
+  switch (k.kotak.keadaan) {
+    case 'ALARM': baris = 'Waktunya minum'; warna = '#b26a00'; break;
+    case 'SIAP': baris = 'Ulurkan tangan'; break;
+    case 'MENGELUARKAN': baris = 'Mengeluarkan…'; break;
+    case 'DI_BAKI': baris = 'Ambil kantong'; warna = '#b26a00'; break;
+    case 'MACET': baris = 'Macet: hubungi petugas'; warna = '#c62828'; break;
+    case 'CARI': baris = 'Saya di sini'; break;
+    default:
+      if (k.kotak.sisa === 0) { baris = 'Kartrid kosong'; warna = '#c62828'; }
+      else if (sudah) baris = 'Sudah diambil • ' + diambil.jam;
+      else if (k.kotak.bolehMemberi) { baris = 'Dosis hari ini siap'; warna = '#b26a00'; }
+      else baris = 'Belum waktunya';
+  }
+  let berikut = '';
+  if (k.kotak.jamMinum) berikut = 'Berikutnya: ' + (sudah ? 'besok ' : 'hari ini ') + k.kotak.jamMinum;
+  return { baris, warna, berikut, sudah };
+}
+
+/** Panel kanan: langkah pasien berikutnya, dan tombolnya yang disorot. */
+function tampilLangkah(k, ada) {
+  const sorot = (id) => ['bJari', 'bTangan', 'bAmbil'].forEach((b) => $(b).classList.toggle('utama', b === id));
+  let judul = 'Menunggu aplikasi…', id = null;
+  if (ada) {
+    const kk = k.kotak.keadaan;
+    if (kk === 'SIAP') { judul = 'Ulurkan tangan ke ceruk'; id = 'bTangan'; }
+    else if (kk === 'MENGELUARKAN') judul = 'Kantong sedang keluar…';
+    else if (kk === 'DI_BAKI') { judul = 'Ambil kantong dari baki'; id = 'bAmbil'; }
+    else if (kk === 'MACET') judul = 'Roller macet: buka Skenario khusus → Atasi macet';
+    else if (k.kotak.sisa === 0) judul = 'Kartrid kosong: perlu isi ulang';
+    else if (kk === 'ALARM' || k.kotak.bolehMemberi) { judul = 'Pindai sidik jari pasien'; id = 'bJari'; }
+    else judul = 'Belum waktunya minum (▶ di bawah memutar peragaan dengan alarm demo)';
+  }
+  $('langkahJudul').textContent = judul;
+  sorot(id);
+}
+function bukaLaci(kartu) {
+  document.body.classList.add('laci-buka');
+  if (kartu) $(kartu).scrollIntoView({ block: 'start' });
+}
+$('bSkenario').onclick = () => bukaLaci('kartuSkenario');
+$('bInspect').onclick = () => { const b = $('pnlInspect').classList.toggle('buka'); $('bInspect').setAttribute('aria-expanded', String(b)); };
+$('bInfo').onclick = () => bukaLaci('kartuSpek');
+$('bTutupLaci').onclick = () => document.body.classList.remove('laci-buka');
+
+function tampil() {
+  const k = S.k, ada = !!k && S.apk;
+  ['bJari', 'bJariLain', 'bTangan', 'bAmbil', 'bBebas', 'bIsi', 'bKosong', 'bKeluhan', 'bPadam', 'bReset'].forEach((id) => ($(id).disabled = !ada));
+  $('tJauh').disabled = $('tMacet').disabled = !ada;
+  if (ada) {
+    const kk = k.kotak.keadaan;
+    $('bAmbil').disabled = kk !== 'DI_BAKI';
+    $('bBebas').disabled = kk !== 'MACET';
+    $('bTangan').disabled = !(kk === 'SIAP');
+    $('bPadam').firstChild.textContent = k.kotak.pakaiBaterai ? 'Listrik pulih' : 'Listrik padam';
+  }
+  tampilLangkah(k, ada);
+  if (!ada && S.relay && !S.apk) pesan('APK tidak tersambung: buka aplikasi Tuntas di tablet, nyalakan Dispenser virtual.', 'no');
+  else if (!ada && !S.relay && S.token) pesan('Relay terputus. Mencoba lagi…', 'no');
+
+  const i = $('info');
+  if (!k) { i.innerHTML = '<p>Belum ada keadaan dari aplikasi.</p>'; return; }
+  const a = k.aplikasi, kt = k.kotak;
+  const sekarang = jamKotak();
+  const tunggu = kt.diBakiSejakMs != null && sekarang != null ? Math.max(0, Math.round((sekarang - kt.diBakiSejakMs) / 1000)) : null;
+  const rows = [
+    ['Keadaan', NAMA_KEADAAN[kt.keadaan] || kt.keadaan],
+    ['Isi kartrid', kt.sisa == null ? 'belum dihitung' : `${kt.sisa} kantong`],
+    ['Jam minum', kt.jamMinum || 'belum dikirim aplikasi'],
+    ['Jam dispenser', sekarang != null ? lokal(sekarang).jam + (a && a.demo ? ' <span class="tag">jam demo</span>' : '') : 'belum disetel'],
+    ['Daya', kt.pakaiBaterai ? 'baterai (listrik padam)' : 'USB'],
+    ['Catatan menunggu HP', String(kt.antrean)],
+    ['Nama perangkat', kt.nama || '–'],
+  ];
+  if (tunggu != null) rows.splice(1, 0, ['Kantong di baki', `${tunggu} detik, belum diambil <span class="tag">firmware tidak punya batas waktu baki; aplikasi menghitung terlambat/terlewat menurut jendela dosis</span>`]);
+  if (a) {
+    rows.push(['Dosis tercatat', `${a.dosisTercatat}/${a.totalHari} <span class="tag">dari aplikasi</span>`]);
+    rows.push(['Hari ke-', `${a.hariKe} dari ${a.totalHari} <span class="tag">dari aplikasi</span>`]);
+    rows.push(['Status hari ini', (a.statusHariIni || '–') + ' <span class="tag">dari aplikasi</span>']);
+    rows.push(['Nilai aturan', `${a.statusNilai} <span class="tag belum">nilai contoh, belum diputuskan</span>`]);
+    if (a.demo) rows.push(['Mode', 'DEMO di aplikasi']);
+  }
+  i.innerHTML = rows.map(([x, y]) => `<div class="baris"><span>${x}</span><b>${y}</b></div>`).join('');
+  $('belum').innerHTML = Object.values(k.belumDibuat || {}).map((t) => `<li>${t}</li>`).join('');
+}
+
+// ------------------------------------------------------------------------------------------
+// Suara (WebAudio, tanpa berkas)
+// ------------------------------------------------------------------------------------------
+let AC = null;
+function nada(f, ms, mulaiDetik = 0, tipe = 'square', vol = 0.08) {
+  if (!AC) return;
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = tipe; o.frequency.value = f;
+  const t = AC.currentTime + mulaiDetik;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.setValueAtTime(vol, t + ms / 1000 - 0.02); g.gain.linearRampToValueAtTime(0, t + ms / 1000);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + ms / 1000 + 0.02);
+}
+function bunyi(p) {
+  if (p === 'ALARM') { for (let i = 0; i < 3; i++) nada(1760, 280, i * 0.45); }
+  else if (p === 'CARI') { nada(2093, 250, 0); nada(2093, 250, 0.4); }
+  else if (p === 'OK') { nada(1319, 90, 0, 'sine', 0.12); nada(1760, 120, 0.1, 'sine', 0.12); }
+  else if (p === 'TOLAK') { nada(220, 380, 0, 'sawtooth', 0.06); }
+}
+// Saat jam minum, dispenser terus berbunyi lembut selama keadaan ALARM (di samping pola dari aplikasi).
+setInterval(() => { if (S.k && S.k.kotak.keadaan === 'ALARM') nada(1760, 160, 0, 'square', 0.05); }, 2500);
+$('bSuara').onclick = () => {
+  try { AC = new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (_) { AC = null; }
+  $('suara').classList.add('hide');
+  bunyi('OK');
+  mulai();
+};
+
+// ------------------------------------------------------------------------------------------
+// Model 3D: Three.js + model CAD (hardware/dispenser/step/assembled.step).
+// Koordinat CAD: mm, z ke atas, depan = -y. Di layar: grup `root` diputar sehingga y ke atas dan
+// depan = +z. Semua posisi di bawah ini (titik hotspot, jalur kantong) memakai koordinat CAD.
+// ------------------------------------------------------------------------------------------
+const A = { fp: 0, jari: 0, tangan: 0, roller: 0, kantong: 0, angkat: 0, macet: false, rollerSudut: 0, tombol: 0, kenop: 0, jariT: 0, tanganT: 0 };
+const V = { potong: false, hotspot: true, label: false, ikuti: true, slowmo: false, siap: false,
+  kualitas: localStorage.getItem('tuntas_kualitas') !== 'hemat',
+  // Turun otomatis bila gambar tersendat (resolusi dulu, lalu bayangan). ?grafis=tetap mematikannya (uji).
+  otomatis: new URLSearchParams(location.search).get('grafis') !== 'tetap' };
+const SENTUH = matchMedia('(pointer: coarse)').matches;
+const DPR = window.devicePixelRatio || 1;
+/** Batas resolusi yang pernah ditemukan lancar di perangkat ini (0 = belum ada). */
+let skalaMaks = Number(localStorage.getItem('tuntas_skala')) || 0;
+function kecepatan() { return V.slowmo ? 0.5 : 1; }
+
+const vp = $('vp'), cv = $('cv');
+let renderer;
+try {
+  // Di layar rapat (tablet, DPR >= 1.5) MSAA hampir tak terlihat tapi mahal: dimatikan.
+  renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: DPR < 1.5, powerPreference: 'high-performance' });
+} catch (e) {
+  $('muat').textContent = 'Browser ini tidak bisa menampilkan WebGL. Tombol di bawah tetap bekerja.';
+}
+const scene = new THREE.Scene();
+// Latar studio: gradasi tegak biru muda (palet poster), lantai sedikit lebih gelap.
+{
+  const c = document.createElement('canvas'); c.width = 2; c.height = 256;
+  const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, '#f6f9fc'); g.addColorStop(0.55, '#e3edf4'); g.addColorStop(1, '#cfdeea');
+  x.fillStyle = g; x.fillRect(0, 0, 2, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  scene.background = t;
+}
+scene.fog = new THREE.Fog(0xdbe7f0, 1300, 3000);
+const camera = new THREE.PerspectiveCamera(30, 1, 5, 6000);
+const root = new THREE.Group();
+root.rotation.x = -Math.PI / 2; // CAD z-atas -> y-atas; depan (-y) -> +z
+scene.add(root);
+const grid = new THREE.GridHelper(2400, 80, 0xa3b8c8, 0xc3d3df);
+grid.material.transparent = true; grid.material.opacity = 0.55; grid.position.y = -0.2;
+scene.add(grid);
+// Cahaya studio: kunci hangat dari depan-kanan atas (memberi bayangan), pengisi lembut, dan
+// cahaya belakang dingin yang menyalakan tepi atas dan sisi badan.
+scene.add(new THREE.HemisphereLight(0xffffff, 0xbccddb, 0.38));
+const sun = new THREE.DirectionalLight(0xfff4e8, 2.4); sun.position.set(560, 600, 300); scene.add(sun);
+const isi = new THREE.DirectionalLight(0xeaf2ff, 0.4); isi.position.set(-300, 200, 520); scene.add(isi);
+const rim = new THREE.DirectionalLight(0xd6e8ff, 1.1); rim.position.set(-380, 360, -520); scene.add(rim);
+sun.shadow.mapSize.set(SENTUH ? 1024 : 2048, SENTUH ? 1024 : 2048);
+Object.assign(sun.shadow.camera, { left: -260, right: 260, top: 260, bottom: -260, near: 200, far: 1500 });
+sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.8; sun.shadow.radius = 5;
+// Lantai yang hanya menampilkan bayangan (kualitas tinggi), dan bayangan kontak lembut di bawah
+// dispenser dan kotak bepergian (selalu ada, murah untuk tablet).
+const lantai = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.ShadowMaterial({ opacity: 0.2 }));
+lantai.rotation.x = -Math.PI / 2; lantai.receiveShadow = true; scene.add(lantai);
+{
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 8, 64, 64, 64);
+  g.addColorStop(0, 'rgba(20,40,55,0.55)'); g.addColorStop(0.6, 'rgba(20,40,55,0.18)'); g.addColorStop(1, 'rgba(20,40,55,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false });
+  for (const [x0, z0, w] of [[0, 0, 230], [125, 0, 120]]) {
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(w, w), m); b.rotation.x = -Math.PI / 2; b.position.set(x0, 0.1, z0); scene.add(b);
+  }
+}
+
+let controls = null;
+if (renderer) {
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.9;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.localClippingEnabled = true;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.65;
+  controls = new OrbitControls(camera, cv);
+  controls.enableDamping = true; controls.dampingFactor = 0.09;
+  controls.minDistance = 160; controls.maxDistance = 1500;
+  controls.maxPolarAngle = Math.PI * 0.495;
+  controls.target.set(0, 106, 0);
+}
+camera.position.set(330, 250, 470);
+
+// Bidang potong A-A: x = 0, bagian kanan (x > 0) dibuang sehingga isi terlihat dari kanan.
+const BIDANG = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
+const PART = {};          // nama -> mesh
+const DIPOTONG = [];      // material yang ikut dipotong
+const TEPI = [];          // garis tepi bagian cetak
+
+/** Kualitas tinggi: bayangan, garis tepi, resolusi penuh. Hemat: untuk tablet yang tersendat. */
+function terapkanKualitas() {
+  if (!renderer) return;
+  const t = V.kualitas;
+  const b = $('saklar').querySelector('[data-s="kualitas"]'); if (b) b.classList.toggle('on', t);
+  renderer.shadowMap.enabled = t; sun.castShadow = t; lantai.visible = t;
+  for (const e of TEPI) e.visible = t;
+  let pr = t ? Math.min(DPR, matchMedia('(max-width: 980px)').matches ? 1.5 : 2) : 1;
+  if (skalaMaks > 0) pr = Math.min(pr, skalaMaks);
+  renderer.setPixelRatio(pr);
+  scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+  ubahUkuran();
+}
+let MODEL = null;         // isi parts.json
+
+function bahan(p) {
+  const n = p.name, g = p.group;
+  const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0, side: THREE.DoubleSide, ...o });
+  // Plastik cetak berlapis mengilap (poster: badan putih glossy).
+  const kilap = (o) => new THREE.MeshPhysicalMaterial({ roughness: 0.42, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.22, side: THREE.DoubleSide, ...o });
+  if (n === 'display_glass') return std({ color: 0x0c1412, roughness: 0.15 });
+  if (n === 'led_strip_WS2812') return std({ color: 0x2e9e44, emissive: 0x3ccf6a, emissiveIntensity: 0.6 });
+  if (n === 'fingerprint_sensor') return std({ color: 0x22262b, emissive: 0x3ccf6a, emissiveIntensity: 0.15, roughness: 0.3 });
+  if (n === 'complaint_button') return std({ color: 0xd32f2f, roughness: 0.35 });
+  if (n === 'battery_switch') return std({ color: 0xa9afb6, metalness: 0.7, roughness: 0.3, emissive: 0xffb020, emissiveIntensity: 0 });
+  if (n === 'tray_sensor_TCRT5000') return std({ color: 0x1e3a6b, emissive: 0x3ccf6a, emissiveIntensity: 0 });
+  if (n === 'hand_sensor_VL53L0X') return std({ color: 0x5b2c83, emissive: 0x3ccf6a, emissiveIntensity: 0 });
+  if (n === 'ESP32_DevKit') return std({ color: 0x1b2a4a });
+  if (n === '18650_cell') return std({ color: 0x2b6cb0, metalness: 0.3, roughness: 0.4 });
+  if (/^ir_/.test(n)) return std({ color: 0x3a1010, emissive: 0xff2a2a, emissiveIntensity: 0.4 });
+  if (/^stepper|motor_shaft/.test(n)) return std({ color: 0xc0c6cc, metalness: 0.6, roughness: 0.35 });
+  if (g === 'electronics') return std({ color: 0x1f5a3c });
+  if (/^o-ring/.test(n)) return std({ color: 0x111214, roughness: 0.8 });
+  if (g === 'hardware') return std({ color: 0x9aa3ad, metalness: 0.85, roughness: 0.35 });
+  if (g === 'pouches') return std({ color: 0xdfe5eb, metalness: 0.55, roughness: 0.26 }); // kantong foil
+  // Warna per bagian cetak, mengikuti poster: badan putih mengilap, kaki grafit, tutup abu satin.
+  if (n === 'bottom') return std({ color: 0x2b3137, roughness: 0.6 });
+  if (n === 'middle') return kilap({ color: 0xedf1f4 });
+  if (n === 'lid') return kilap({ color: 0xdfe5ea, roughness: 0.5, clearcoat: 0.35 });
+  if (n === 'deck') return std({ color: 0xc9d3db, roughness: 0.6 });
+  if (n === 'roller') return std({ color: 0x24282c, roughness: 0.85 }); // karet
+  if (n === 'follower') return std({ color: 0x9aa7b1 }); // pemberat: abu (warna STEP oranye diganti agar sesuai palet poster)
+  if (n === 'travel_lid') return kilap({ color: 0xe8edf1, roughness: 0.5 });
+  if (/^travel/.test(n)) return kilap({ color: 0xf5f7f9, roughness: 0.45 }); // poster: kotak bepergian putih
+  return kilap({ color: 0xf8f9fa }); // badan cetak PLA putih (base, column)
+}
+
+// Benda yang bergerak (dibuat sesudah model termuat)
+const G = {};
+const TUMPUK = 15;        // kantong yang bisa ditampilkan di poros (kapasitas ±15, README hardware)
+const TEBAL = 6;          // tebal kantong di model (mm)
+// Jalur kantong (pusat kantong, koordinat CAD): dasar tumpukan -> keluar di bawah gerbang ->
+// tepi lubang jatuh -> lewat sinar IR (z ≈ 84) -> baki. Gambaran gerak, bukan simulasi fisika.
+const JALUR = [[0, 37, 100], [0, 6, 99.5], [0, -16, 95], [0, -21, 84], [0, -24, 55], [0, -25, 31.5]];
+const SEG = JALUR.slice(1).map((p, i) => Math.hypot(p[0] - JALUR[i][0], p[1] - JALUR[i][1], p[2] - JALUR[i][2]));
+const TOT = SEG.reduce((a, b) => a + b);
+const T_IR = (SEG[0] + SEG[1] + SEG[2]) / TOT; // posisi sinar IR pada skala 0..1
+function sepanjang(t) {
+  let d = Math.max(0, Math.min(1, t)) * TOT;
+  for (let i = 0; i < SEG.length; i++) {
+    if (d <= SEG[i] || i === SEG.length - 1) { const f = Math.min(1, d / SEG[i]), a = JALUR[i], b = JALUR[i + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; }
+    d -= SEG[i];
+  }
+}
+
+async function muatModel() {
+  const [man, bin] = await Promise.all([
+    fetch('/dispenser/aset/parts.json').then((r) => { if (!r.ok) throw new Error('parts.json ' + r.status); return r.json(); }),
+    fetch('/dispenser/aset/model.bin').then((r) => { if (!r.ok) throw new Error('model.bin ' + r.status); return r.arrayBuffer(); }),
+  ]);
+  MODEL = man;
+  for (const p of man.parts) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bin, p.position.offset, p.position.length), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(bin, p.normal.offset, p.normal.length), 3));
+    geo.setIndex(new THREE.BufferAttribute(new Uint32Array(bin, p.index.offset, p.index.length), 1));
+    geo.computeBoundingSphere();
+    const m = new THREE.Mesh(geo, bahan(p));
+    m.name = p.name; m.userData.part = p;
+    PART[p.name] = m;
+    root.add(m);
+    const ikutPotong = p.group !== 'pouches' && !/^travel/.test(p.name);
+    if (ikutPotong) DIPOTONG.push(m.material);
+    // Garis tepi tipis pada bagian cetak: tampilan teknik yang tegas (kualitas tinggi).
+    if (p.group === 'printed') {
+      const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 32), new THREE.LineBasicMaterial({ color: 0x51667a, transparent: true, opacity: 0.4 }));
+      e.raycast = () => {}; m.add(e); TEPI.push(e);
+      if (ikutPotong) DIPOTONG.push(e.material);
+      m.receiveShadow = true;
+    }
+  }
+  siapkanGerak();
+  root.traverse((o) => { if (o.isMesh && !o.material.isMeshBasicMaterial) o.castShadow = true; });
+  terapkanKualitas();
+  hitungSpek();
+  V.siap = true;
+  $('muat').classList.add('hide');
+  pilihPreset(0, true);
+}
+
+function siapkanGerak() {
+  // Tumpukan kantong: kantong model (10) diganti 15 salinan, yang tampil = isi kartrid dari aplikasi.
+  const g1 = PART.pouch_1.geometry, mKantong = PART.pouch_1.material;
+  for (let i = 1; i <= 10; i++) PART['pouch_' + i].visible = false;
+  G.tumpuk = [];
+  for (let i = 0; i < TUMPUK; i++) { const m = new THREE.Mesh(g1, mKantong); m.position.z = i * TEBAL; root.add(m); G.tumpuk.push(m); }
+  G.pemberatZ0 = PART.follower.position.z;
+  // Kantong yang keluar: kantong di baki dipindah sepanjang jalur.
+  G.keluar = PART.pouch_on_tray;
+  G.bakiPusat = [0, -25, 31.5];
+  // Roller + O-ring + poros motor berputar pada sumbu x roller (pusat y 25, z 86).
+  G.poros = new THREE.Group(); G.poros.position.set(0, 25, 86); root.add(G.poros);
+  for (const n of ['roller', 'o-ring_1', 'o-ring_2', 'motor_shaft']) { const m = PART[n]; if (!m) continue; root.remove(m); m.position.set(0, -25, -86); G.poros.add(m); }
+  // Sinar IR melintang ceruk, dari LED ke penerima.
+  const ir = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 68, 8), new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.45, depthWrite: false }));
+  ir.rotation.z = Math.PI / 2; ir.position.set(0, -20, 84); root.add(ir); G.ir = ir;
+  // Kerucut sensor tangan (VL53L0X di langit-langit ceruk, melihat ke bawah).
+  const kerucut = new THREE.Mesh(new THREE.ConeGeometry(24, 58, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0x3ccf6a, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+  kerucut.rotation.x = Math.PI / 2; kerucut.position.set(0, -42, 62); kerucut.visible = false; root.add(kerucut); G.kerucut = kerucut;
+  // Layar: bidang bertekstur kanvas di depan kaca layar.
+  G.layarTex = new THREE.CanvasTexture(dc); G.layarTex.colorSpace = THREE.SRGBColorSpace; G.layarTex.anisotropy = 4;
+  const layar = new THREE.Mesh(new THREE.PlaneGeometry(57, 43), new THREE.MeshBasicMaterial({ map: G.layarTex, toneMapped: false }));
+  layar.rotation.x = Math.PI / 2; layar.position.set(0, -62.4, 170); root.add(layar); DIPOTONG.push(layar.material);
+  // Tangan dan jari (gambaran sederhana).
+  const kulit = new THREE.MeshStandardMaterial({ color: 0xd59b74, roughness: 0.7, transparent: true });
+  G.kulit = kulit;
+  const tangan = new THREE.Group();
+  const telapak = new THREE.Mesh(new THREE.BoxGeometry(56, 64, 16), kulit); tangan.add(telapak);
+  for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.CapsuleGeometry(6, 34, 4, 10), kulit); f.rotation.x = Math.PI / 2; f.position.set(-20 + i * 13.3, 48, 2); tangan.add(f); }
+  const lengan = new THREE.Mesh(new THREE.CylinderGeometry(22, 24, 140, 20), kulit); lengan.rotation.x = Math.PI / 2; lengan.position.set(0, -100, -4); tangan.add(lengan);
+  tangan.visible = false; root.add(tangan); G.tangan = tangan;
+  const jari = new THREE.Mesh(new THREE.CapsuleGeometry(8, 36, 4, 12), kulit); jari.rotation.x = Math.PI / 2; jari.visible = false; root.add(jari); G.jari = jari;
+  // Bingkai potongan A-A
+  const bingkai = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(150, 232)), new THREE.LineBasicMaterial({ color: 0x2e9e44 }));
+  bingkai.rotation.y = Math.PI / 2; bingkai.position.set(0.3, 0, 106); bingkai.visible = false; root.add(bingkai); G.bingkai = bingkai;
+}
+
+// ------------------------------------------------------------------------------------------
+// Data teknis dari CAD
+// ------------------------------------------------------------------------------------------
+const mm = (v) => v.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+function ukuran(b) { return [b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]]; }
+function hitungSpek() {
+  const ps = MODEL.parts, badan = ps.filter((p) => p.group === 'printed' && !/^travel/.test(p.name) && !['roller', 'follower', 'deck'].includes(p.name));
+  const lo = [0, 1, 2].map((i) => Math.min(...badan.map((p) => p.bbox.min[i]))), hi = [0, 1, 2].map((i) => Math.max(...badan.map((p) => p.bbox.max[i])));
+  const cetak = ps.filter((p) => p.group === 'printed');
+  const tinggi = cetak.reduce((a, p) => { const u = ukuran(p.bbox); return Math.max(a, u[2]); }, 0);
+  const tc = ps.find((p) => p.name === 'travel_case'), k1 = ps.find((p) => p.name === 'pouch_1');
+  const kk = (u) => `${mm(u[0])} × ${mm(u[1])} × ${mm(u[2])} mm`;
+  const rows = [
+    ['Ukuran luar (L × P × T)', kk([hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]])],
+    ['Bagian cetak', `${cetak.length} berkas`],
+    ['Bagian cetak tertinggi', `${mm(tinggi)} mm (kolom)`],
+    ['Benda padat di STEP', String(ps.length)],
+    ['Kantong (model)', k1 ? `${mm(ukuran(k1.bbox)[0])} × ${mm(ukuran(k1.bbox)[1])} × ${mm(ukuran(k1.bbox)[2])} mm` : '–'],
+    ['Kotak bepergian', tc ? kk(ukuran(tc.bbox)) : '–'],
+  ];
+  $('spek').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')
+    + '<div><span>Massa PLA, waktu cetak</span><b class="sumber contoh">belum dihitung</b></div>';
+}
+
+// ------------------------------------------------------------------------------------------
+// Kamera: preset, AZ/EL, Follow-cam
+// ------------------------------------------------------------------------------------------
+// [nama, azimut°, elevasi°, jarak, target (dunia), potong?]
+const PRESET = [
+  ['3/4 depan', 35, 18, 640, [0, 104, 0]],
+  ['Samping kanan', 90, 8, 600, [0, 104, 0]],
+  ['Atas', 0, 82, 620, [0, 100, 0]],
+  ['Belakang · USB-C', 155, 20, 600, [0, 110, 0]],
+  ['Ceruk & baki', 18, 12, 360, [0, 60, 20]],
+  ['Potongan A–A', 90, 5, 470, [0, 96, 0], true],
+];
+$('preset').innerHTML = PRESET.map((p, i) => `<button data-p="${i}"><i>${i + 1}</i>${p[0]}</button>`).join('');
+const terbang = { dari: null, ke: null, t: 1 };
+let presetAktif = -1;
+function posisiPreset(p) {
+  const az = p[1] * Math.PI / 180, el = p[2] * Math.PI / 180, t = new THREE.Vector3(...p[4]);
+  return { pos: new THREE.Vector3(t.x + p[3] * Math.sin(az) * Math.cos(el), t.y + p[3] * Math.sin(el), t.z + p[3] * Math.cos(az) * Math.cos(el)), tgt: t };
+}
+function terbangKe(pos, tgt, langsung) {
+  if (!controls) return;
+  if (langsung) { camera.position.copy(pos); controls.target.copy(tgt); terbang.t = 1; return; }
+  terbang.dari = { pos: camera.position.clone(), tgt: controls.target.clone() };
+  terbang.ke = { pos, tgt }; terbang.t = 0;
+}
+function pilihPreset(i, langsung) {
+  const p = PRESET[i], q = posisiPreset(p);
+  terbangKe(q.pos, q.tgt, langsung);
+  setSaklar('potong', !!p[5]);
+  presetAktif = i;
+  $('preset').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.p === i));
+}
+$('preset').onclick = (e) => { const b = e.target.closest('button'); if (b) { ikut.simpan = null; pilihPreset(+b.dataset.p); } };
+addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  const n = +e.key; if (n >= 1 && n <= PRESET.length) pilihPreset(n - 1);
+});
+
+function setSaklar(nama, nyala) {
+  V[nama] = nyala;
+  const b = $('saklar').querySelector(`[data-s="${nama}"]`); if (b) b.classList.toggle('on', nyala);
+  if (nama === 'kualitas') {
+    // Pilihan tangan menang atas penurunan otomatis: menyalakan lagi juga membuka batas resolusi.
+    V.otomatis = false;
+    if (nyala) { skalaMaks = 0; localStorage.removeItem('tuntas_skala'); }
+    localStorage.setItem('tuntas_kualitas', nyala ? 'tinggi' : 'hemat'); terapkanKualitas();
+  }
+  if (nama === 'potong') {
+    for (const m of DIPOTONG) { m.clippingPlanes = nyala ? [BIDANG] : null; m.needsUpdate = true; }
+    if (G.bingkai) G.bingkai.visible = nyala;
+  }
+  tampilMode();
+}
+$('saklar').onclick = (e) => { const b = e.target.closest('button'); if (b) setSaklar(b.dataset.s, !V[b.dataset.s]); };
+$('bSlow').onclick = () => { V.slowmo = !V.slowmo; $('bSlow').classList.toggle('on', V.slowmo); tampilMode(); };
+function tampilMode() {
+  $('mode').innerHTML = (V.potong ? '<span>POTONGAN A–A</span>' : '') + (V.slowmo ? '<span>SLOW MOTION</span>' : '') + (ikut.aktif ? '<span>FOLLOW-CAM</span>' : '');
+}
+
+// Follow-cam: saat roller mengeluarkan kantong, kamera pindah ke potongan samping; kembali sesudahnya.
+const ikut = { aktif: false, simpan: null, timer: null };
+function ikuti(dari, ke) {
+  if (!V.siap || !controls) return;
+  if (ke === 'MENGELUARKAN' && V.ikuti && !ikut.aktif) {
+    ikut.aktif = true; clearTimeout(ikut.timer);
+    ikut.simpan = { pos: camera.position.clone(), tgt: controls.target.clone(), potong: V.potong, preset: presetAktif };
+    const q = posisiPreset(['', 70, 8, 470, [0, 88, 10]]);
+    terbangKe(q.pos, q.tgt); setSaklar('potong', true);
+  } else if (ikut.aktif && ke !== 'MENGELUARKAN') {
+    clearTimeout(ikut.timer);
+    ikut.timer = setTimeout(() => {
+      ikut.aktif = false;
+      const s = ikut.simpan; ikut.simpan = null;
+      if (s) { terbangKe(s.pos, s.tgt); setSaklar('potong', s.potong); presetAktif = s.preset; }
+      tampilMode();
+    }, (ke === 'DI_BAKI' ? 1600 : 2500) / kecepatan());
+  }
+  tampilMode();
+}
+
+// Klik ganda: fokus ke titik yang diklik.
+const ray = new THREE.Raycaster();
+cv.addEventListener('dblclick', (e) => {
+  if (!V.siap || !controls) return;
+  const r = cv.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+  const hit = ray.intersectObjects(root.children, true).find((h) => h.object.visible && !(V.potong && h.point.x > 0.5));
+  if (hit) { const d = camera.position.clone().sub(controls.target); terbangKe(hit.point.clone().add(d.multiplyScalar(0.6)), hit.point.clone()); }
+});
+
+// ------------------------------------------------------------------------------------------
+// Hotspots dan label (titik di koordinat CAD; arah = sisi tempat titik itu terlihat)
+// ------------------------------------------------------------------------------------------
+const DEPAN = [0, -1, 0], KANAN = [1, 0, 0], BELAKANG = [0, 1, 0], ATAS = [0, 0, 1], DALAM = null;
+// [label, bagian CAD (untuk titik dan ukuran), arah, catatan "belum dibuat"]
+const HS = [
+  ['Lampu strip', 'led_strip_WS2812', DEPAN],
+  ['Layar 2,8"', 'display_glass', DEPAN, 'isi layar dari aplikasi'],
+  ['Sidik jari', 'fingerprint_sensor', DEPAN],
+  ['Sensor tangan', 'hand_sensor_VL53L0X', DEPAN],
+  ['Sinar IR penghitung', 'ir_led', DEPAN],
+  ['Sensor baki', 'tray_sensor_TCRT5000', DEPAN],
+  ['Roller + O-ring', 'roller', DALAM],
+  ['Kartrid kantong', null, DALAM, null, [0, 37, 130]],
+  ['Motor 28BYJ-48', 'stepper_28BYJ-48', DALAM],
+  ['ESP32 DevKit', 'ESP32_DevKit', DALAM],
+  ['Tombol keluhan', 'complaint_button', KANAN, 'keluhan ke PMO: belum dibuat'],
+  ['Sakelar baterai', 'battery_switch', KANAN, 'kenop darurat: belum dibuat'],
+  ['Kunci tutup', 'cam_lock', ATAS],
+  ['USB-C pengisian', 'charge_board_USB-C', BELAKANG],
+  ['Kotak bepergian', 'travel_case', ATAS, 'diisi mesin + persetujuan PMO: belum dibuat'],
+];
+$('hsLbl').innerHTML = HS.map((h, i) => `<div class="hl hide" id="hl${i}"><b>${h[0]}</b><i id="hlu${i}"></i>${h[3] ? `<span class="belum">${h[3]}</span>` : ''}</div>`).join('');
+const svgNS = 'http://www.w3.org/2000/svg';
+const hsSvg = $('hsSvg');
+const HSG = HS.map(() => {
+  const g = document.createElementNS(svgNS, 'g');
+  g.innerHTML = '<polyline fill="none" stroke="#2e9e44" stroke-width="1.2"/><circle r="7" fill="rgba(255,255,255,.7)" stroke="#2e9e44" stroke-width="1.6"/><circle r="2.8" fill="#2e9e44"/>';
+  hsSvg.appendChild(g); return g;
+});
+const v3 = new THREE.Vector3(), mWorld = new THREE.Matrix4();
+function titikHS(h) {
+  if (h[4]) return h[4];
+  const p = MODEL.parts.find((x) => x.name === h[1]); if (!p) return null;
+  const b = p.bbox, c = [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2];
+  // titik di permukaan yang menghadap luar
+  if (h[2] === DEPAN) c[1] = b.min[1]; else if (h[2] === KANAN) c[0] = b.max[0]; else if (h[2] === BELAKANG) c[1] = b.max[1]; else if (h[2] === ATAS) c[2] = b.max[2];
+  return c;
+}
+function gambarHS() {
+  const W = vp.clientWidth, H = vp.clientHeight;
+  root.updateMatrixWorld();
+  const camLokal = root.worldToLocal(camera.position.clone());
+  HS.forEach((h, i) => {
+    const el = $('hl' + i), g = HSG[i];
+    let tampak = V.siap && (V.hotspot || V.label);
+    const c = tampak ? titikHS(h) : null;
+    if (!c) tampak = false;
+    if (tampak) {
+      if (h[2] === DALAM) tampak = V.potong;
+      else { const d = [camLokal.x - c[0], camLokal.y - c[1], camLokal.z - c[2]]; tampak = d[0] * h[2][0] + d[1] * h[2][1] + d[2] * h[2][2] > 0; }
+      if (V.potong && c[0] > 1 && h[2] !== KANAN) tampak = false;
+      if (V.potong && h[2] === KANAN) tampak = false;
+    }
+    let x = 0, y = 0;
+    if (tampak) {
+      v3.set(c[0], c[1], c[2]).applyMatrix4(root.matrixWorld).project(camera);
+      if (v3.z > 1) tampak = false;
+      x = (v3.x * 0.5 + 0.5) * W; y = (-v3.y * 0.5 + 0.5) * H;
+      if (x < 0 || x > W || y < 0 || y > H) tampak = false;
+    }
+    g.style.display = tampak && V.hotspot ? '' : 'none';
+    el.classList.toggle('hide', !(tampak && V.label));
+    if (!tampak) return;
+    const kiri = x > W * 0.55, dx = kiri ? -34 : 34, dy = -30 + (i % 4) * 17;
+    const [pl, c1, c2] = g.children;
+    c1.setAttribute('cx', x); c1.setAttribute('cy', y); c2.setAttribute('cx', x); c2.setAttribute('cy', y);
+    pl.setAttribute('points', V.label ? `${x},${y} ${x + dx * 0.55},${y + dy} ${x + dx},${y + dy}` : '');
+    if (V.label) {
+      el.classList.toggle('kiri', kiri);
+      el.style.left = (x + dx + (kiri ? -3 : 3)) + 'px'; el.style.top = (y + dy) + 'px';
+      const u = $('hlu' + i);
+      if (!u.textContent && h[1]) { const p = MODEL.parts.find((q) => q.name === h[1]); const s = ukuran(p.bbox); u.textContent = `${mm(s[0])}×${mm(s[1])}×${mm(s[2])}`; }
+    }
+  });
+}
+
+// ------------------------------------------------------------------------------------------
+// Layar depan dispenser (kanvas yang menjadi tekstur)
+// ------------------------------------------------------------------------------------------
+const dc = document.createElement('canvas'); dc.width = 400; dc.height = 300; const dx = dc.getContext('2d');
+function gambarLayar() {
+  dx.setTransform(400 / 300, 0, 0, 300 / 220, 0, 0);
+  dx.fillStyle = '#f4fbf5'; dx.fillRect(0, 0, 300, 220);
+  const r = ringkasLayar(), a = S.k && S.k.aplikasi;
+  if (!r) { dx.fillStyle = '#5b6b75'; dx.font = '600 22px system-ui'; dx.textAlign = 'center'; dx.fillText('Menunggu aplikasi…', 150, 115); dx.textAlign = 'left'; return; }
+  const cx = 150, cy = 72, R = 52, frac = a ? Math.min(1, a.dosisTercatat / Math.max(1, a.totalHari)) : 0;
+  dx.lineWidth = 12; dx.strokeStyle = '#dbe8dd'; dx.beginPath(); dx.arc(cx, cy, R, 0, Math.PI * 2); dx.stroke();
+  dx.strokeStyle = '#2ea848'; dx.beginPath(); dx.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); dx.stroke();
+  dx.fillStyle = '#13222b'; dx.textAlign = 'center';
+  dx.font = '700 26px system-ui'; dx.fillText(a ? `${a.dosisTercatat}/${a.totalHari}` : '–', cx, cy + 4);
+  dx.font = '15px system-ui'; dx.fillText('dosis', cx, cy + 24);
+  dx.font = '10px system-ui'; dx.fillStyle = '#7a8a94'; dx.fillText('angka dari aplikasi', cx, cy + 66);
+  dx.fillStyle = '#e3f3e6'; dx.fillRect(18, 150, 264, 30);
+  dx.fillStyle = r.warna; dx.font = '600 17px system-ui'; dx.fillText((r.sudah ? '✓ ' : '') + r.baris, 150, 171);
+  dx.fillStyle = '#5b6b75'; dx.font = '14px system-ui'; dx.fillText(r.berikut, 150, 202);
+  dx.textAlign = 'left';
+  const k = S.k.kotak;
+  dx.font = '11px system-ui'; dx.fillStyle = S.k.dalamJangkauan ? '#2e7d32' : '#b26a00';
+  dx.fillText(S.k.dalamJangkauan ? 'BLE' : `BLE × antre ${k.antrean}`, 8, 14);
+  dx.textAlign = 'right'; dx.fillStyle = k.pakaiBaterai ? '#b26a00' : '#5b6b75';
+  dx.fillText(k.pakaiBaterai ? 'BATERAI' : 'USB', 292, 14); dx.textAlign = 'left';
+}
+let layarTerakhir = '';
+
+// ------------------------------------------------------------------------------------------
+// Strip fase, slider, panel data
+// ------------------------------------------------------------------------------------------
+const FASE = ['Jam minum', 'Sidik jari', 'Tangan', 'Roller', 'Sinar IR', 'Di baki', 'Diambil'];
+$('strip').innerHTML = FASE.map((f) => `<div>${f}</div>`).join('');
+$('rel2').innerHTML = [[0, 'kartrid'], [T_IR, 'sinar IR'], [1, 'baki']].map(([t, n]) => `<div class="tik" style="left:${t * 100}%"><span>${n}</span></div>`).join('') + '<div class="wajik" id="wajik" style="left:0%"></div>';
+const KOTAKAN = [['SIAGA', 'SIAGA'], ['ALARM', 'ALARM'], ['SIAP', 'SIAP'], ['MENGELUARKAN', 'KELUAR'], ['DI_BAKI', 'BAKI'], ['MACET', 'MACET']];
+$('kotakan').innerHTML = KOTAKAN.map(([k, n]) => `<span data-k="${k}">${n}</span>`).join('');
+function faseSekarang() {
+  const kk = S.k ? S.k.kotak.keadaan : 'SIAGA';
+  if (kk === 'ALARM') return [0, false];
+  if (kk === 'SIAP') return [2, false];
+  if (kk === 'MENGELUARKAN') return [A.kantong >= T_IR - 0.04 ? 4 : 3, false];
+  if (kk === 'MACET') return [3, true];
+  if (kk === 'DI_BAKI') return [5, false];
+  if (performance.now() - S.diambilT < 4000 / kecepatan()) return [6, false];
+  return [-1, false];
+}
+{ // tanda "hampir habis" di 1 kantong
+  const a = Math.PI * (1 - 1 / KAPASITAS), l = $('mLim');
+  l.setAttribute('x1', 90 + 78 * Math.cos(a)); l.setAttribute('y1', 92 - 78 * Math.sin(a));
+  l.setAttribute('x2', 90 + 62 * Math.cos(a)); l.setAttribute('y2', 92 - 62 * Math.sin(a));
+}
+function panelData() {
+  const [fi, merah] = faseSekarang();
+  $('strip').querySelectorAll('div').forEach((d, i) => { d.className = i === fi ? 'on' + (merah ? ' merah' : '') : fi >= 0 && i < fi ? 'lewat' : ''; });
+  $('faseNama').textContent = fi >= 0 ? FASE[fi].toUpperCase() + (merah ? ' · MACET' : '') : (S.k ? (NAMA_KEADAAN[S.k.kotak.keadaan] || '').toUpperCase() : 'MENUNGGU APLIKASI');
+  const kk = S.k ? S.k.kotak.keadaan : '';
+  const pos = kk === 'MENGELUARKAN' || kk === 'MACET' ? A.kantong : kk === 'DI_BAKI' ? 1 : 0;
+  $('wajik').style.left = (pos * 100) + '%';
+  $('kotakan').querySelectorAll('span').forEach((s) => s.className = s.dataset.k === kk ? 'on' + (kk === 'MACET' ? ' merah' : '') : '');
+  const kt = S.k && S.k.kotak, a = S.k && S.k.aplikasi;
+  const sisa = kt && kt.sisa != null ? kt.sisa : null;
+  $('mAngka').textContent = sisa == null ? '–' : String(sisa);
+  $('mBusur').setAttribute('stroke-dasharray', `${sisa == null ? 0 : Math.min(1, sisa / KAPASITAS) * 100} 100`);
+  $('mBusur').setAttribute('stroke', sisa === 0 ? '#d32f2f' : '#2e9e44');
+  $('bDosisTxt').textContent = a ? `${a.dosisTercatat} / ${a.totalHari}` : '–';
+  $('bDosisIsi').style.width = a ? Math.min(100, a.dosisTercatat / Math.max(1, a.totalHari) * 100) + '%' : '0';
+  const sekarang = jamKotak();
+  const tunggu = kt && kt.diBakiSejakMs != null && sekarang != null ? Math.max(0, Math.round((sekarang - kt.diBakiSejakMs) / 1000)) : null;
+  $('bBakiTxt').textContent = tunggu == null ? 'kosong' : `${tunggu} detik`;
+  $('bBakiIsi').style.width = tunggu == null ? '0' : Math.min(100, tunggu / 60 * 100) + '%';
+}
+
+// Tombol ▶: satu dosis berurutan (sidik jari -> tangan -> tunggu baki -> ambil).
+function tunggu(cek, ms) {
+  return new Promise((res) => { const t0 = Date.now(); const iv = setInterval(() => { if (cek()) { clearInterval(iv); res(true); } else if (Date.now() - t0 > ms) { clearInterval(iv); res(false); } }, 100); });
+}
+const jeda = (ms) => new Promise((r) => setTimeout(r, ms / kecepatan()));
+let jalanDosis = false;
+$('bDosis').onclick = async () => {
+  if (jalanDosis) return;
+  if (!S.k || !S.apk) return pesan('Menunggu aplikasi: dispenser belum tersambung ke kotak simulasi.', 'wa');
+  jalanDosis = true; $('bDosis').textContent = '⏸'; $('bDosis').disabled = true;
+  try {
+    const kk = () => S.k && S.k.kotak.keadaan;
+    if (kk() === 'DI_BAKI') { await sensor('ambil'); return; }
+    if (kk() === 'MENGELUARKAN' || kk() === 'MACET') return pesan('Dispenser sedang mengeluarkan kantong atau macet. Tunggu, atau atasi macet di Skenario.', 'wa');
+    // Di luar jendela minum, peragaan dimulai dari alarm demo (perintah DEMO_ALARM), seperti jam minum.
+    if (kk() !== 'SIAP' && kk() !== 'ALARM' && !S.k.kotak.bolehMemberi) {
+      await sensor('alarm');
+      if (!(await tunggu(() => kk() === 'ALARM', 4000))) return pesan('Alarm demo tidak berbunyi; dosis tidak dijalankan.', 'wa');
+      await jeda(1500);
+    }
+    if (kk() !== 'SIAP') {
+      A.jari = 1; setTimeout(() => (A.jari = 0), 1200); await sensor('jari');
+      if (!(await tunggu(() => kk() === 'SIAP', 5000))) return;
+    }
+    await jeda(900);
+    A.tangan = 1; await sensor('tangan');
+    if (!(await tunggu(() => kk() === 'DI_BAKI' || kk() === 'MACET', 12000 / kecepatan()))) return;
+    if (kk() === 'MACET') return;
+    await jeda(1800);
+    await sensor('ambil');
+  } finally {
+    jalanDosis = false; $('bDosis').textContent = '▶'; $('bDosis').disabled = false; tampil();
+  }
+};
+
+// ------------------------------------------------------------------------------------------
+// Animasi
+// ------------------------------------------------------------------------------------------
+const warnaFp = [new THREE.Color(0x3ccf6a), new THREE.Color(0x3ccf6a), new THREE.Color(0x7dff9f), new THREE.Color(0xff3b30)];
+function ubahUkuran() {
+  if (!renderer) return;
+  const w = vp.clientWidth, h = vp.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(ubahUkuran).observe(vp);
+
+let terakhir = performance.now(), layarT = 0, panelT = 0, sudutT = 0, kunciHS = '';
+// Pengukur kelancaran: rata-rata waktu per bingkai, dinilai tiap ~1,5 detik.
+const ukur = { n: 0, jumlah: 0, mulai: performance.now() + 4000 };
+function catatanGrafis(teks) {
+  let e = $('catatanGrafis');
+  if (!e) { e = document.createElement('div'); e.id = 'catatanGrafis'; vp.appendChild(e); }
+  e.textContent = teks; e.classList.add('tampak');
+  clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('tampak'), 5000);
+}
+function nilaiKelancaran(ms) {
+  // Jeda panjang (tab disembunyikan lalu dibuka lagi) tidak dihitung.
+  if (!V.otomatis || !renderer || !V.siap || document.hidden || ms > 1000 || performance.now() < ukur.mulai) return;
+  ukur.n++; ukur.jumlah += ms;
+  if (ukur.jumlah < 1500 || ukur.n < 5) return;   // nilai tiap ~1,5 detik
+  const rata = ukur.jumlah / ukur.n; ukur.n = 0; ukur.jumlah = 0;
+  if (rata < 24) return;                       // >= ~42 bingkai/detik: cukup lancar
+  const pr = renderer.getPixelRatio();
+  if (pr > 1) {
+    skalaMaks = Math.max(1, Math.round((pr - 0.5) * 4) / 4);
+    localStorage.setItem('tuntas_skala', String(skalaMaks));
+    terapkanKualitas();
+    catatanGrafis('Resolusi 3D diturunkan otomatis agar gerakan lancar');
+  } else if (V.kualitas) {
+    V.kualitas = false; localStorage.setItem('tuntas_kualitas', 'hemat');
+    terapkanKualitas();
+    catatanGrafis('Bayangan dimatikan otomatis agar gerakan lancar (nyalakan lagi di Inspect)');
+  } else return;
+  ukur.mulai = performance.now() + 1500;       // beri waktu sebelum mengukur lagi
+}
+function langkah(t) {
+  requestAnimationFrame(langkah);
+  nilaiKelancaran(t - terakhir);
+  const dtNyata = Math.min(0.1, (t - terakhir) / 1000); terakhir = t;
+  const dt = dtNyata * kecepatan();
+  if (A.jari) A.jariT = Math.min(1, A.jariT + dt * 4); else A.jariT = 0;
+  if (A.tangan) A.tanganT = Math.min(1, A.tanganT + dt * 3); else A.tanganT = Math.max(0, A.tanganT - dt * 3);
+  if (A.roller) A.rollerSudut += dt * 8;
+  if (S.k && S.k.kotak.keadaan === 'MENGELUARKAN' && A.kantong > 0 && A.kantong < 1) A.kantong = Math.min(A.macet ? 0.16 : 1, A.kantong + dt / 1.6);
+  if (A.angkat > 0) { A.angkat += dt * 1.2; if (A.angkat > 1.4) { A.angkat = 0; A.kantong = 0; } }
+  // Panel teks cukup 15x/detik (tiap bingkai saat kantong bergerak); menulis DOM tiap bingkai mahal di WebView.
+  const bergerak = S.k && (S.k.kotak.keadaan === 'MENGELUARKAN' || S.k.kotak.keadaan === 'MACET');
+  if (bergerak || t - panelT > 66) { panelT = t; panelData(); }
+  if (!renderer) return;
+  if (terbang.t < 1) {
+    terbang.t = Math.min(1, terbang.t + dtNyata / 0.9);
+    const e = terbang.t < 0.5 ? 4 * terbang.t ** 3 : 1 - (-2 * terbang.t + 2) ** 3 / 2;
+    camera.position.lerpVectors(terbang.dari.pos, terbang.ke.pos, e);
+    controls.target.lerpVectors(terbang.dari.tgt, terbang.ke.tgt, e);
+  }
+  controls.update();
+  // AZ/EL dari posisi kamera
+  if (t - sudutT > 100) {
+    sudutT = t;
+    const d = camera.position.clone().sub(controls.target);
+    $('az').textContent = Math.round((Math.atan2(d.x, d.z) * 180 / Math.PI + 360) % 360) + '°';
+    $('el').textContent = Math.round(Math.asin(d.y / d.length()) * 180 / Math.PI) + '°';
+  }
+  if (V.siap) {
+    const k = S.k, kk = k ? k.kotak.keadaan : 'SIAGA';
+    const kedip = 0.5 + 0.5 * Math.abs(Math.sin(t / 220));
+    const nyala = kk === 'ALARM' || kk === 'CARI';
+    PART.led_strip_WS2812.material.emissiveIntensity = nyala ? 0.8 + 2.4 * kedip : 0.6;
+    const fm = PART.fingerprint_sensor.material; fm.emissive.copy(warnaFp[A.fp] || warnaFp[0]); fm.emissiveIntensity = A.fp ? 1.6 : 0.15;
+    PART.tray_sensor_TCRT5000.material.emissiveIntensity = kk === 'DI_BAKI' ? 1.5 : 0;
+    PART.hand_sensor_VL53L0X.material.emissiveIntensity = kk === 'SIAP' ? 0.8 + 0.6 * kedip : 0;
+    PART.battery_switch.material.emissiveIntensity = k && k.kotak.pakaiBaterai ? 0.9 : 0;
+    PART.complaint_button.position.x = t - A.tombol < 300 ? -1.6 : 0;
+    PART.battery_switch.position.x = t - A.kenop < 300 ? -1.6 : 0;
+    // tumpukan kantong = isi kartrid dari aplikasi (yang sedang keluar tidak ikut)
+    const keluar = kk === 'MENGELUARKAN' || kk === 'MACET';
+    const sisa = k && k.kotak.sisa != null ? Math.max(0, Math.min(TUMPUK, k.kotak.sisa)) : 0;
+    const diTumpuk = Math.max(0, sisa - (keluar ? 1 : 0));
+    // tumpukan turun sedikit saat kantong paling bawah ditarik keluar
+    const turun = keluar ? Math.min(1, A.kantong / 0.25) * TEBAL : 0;
+    G.tumpuk.forEach((m, i) => { m.visible = i < diTumpuk; m.position.z = (i + (keluar ? 1 : 0)) * TEBAL - turun; });
+    PART.follower.position.z = (diTumpuk + (keluar ? 1 : 0) - 10) * TEBAL - turun;
+    // kantong yang keluar / di baki / diangkat
+    let p = null;
+    if (A.angkat > 0) { const b = G.bakiPusat; p = [b[0], b[1] - A.angkat * 60, b[2] + A.angkat * 45]; }
+    else if (kk === 'DI_BAKI') p = G.bakiPusat;
+    else if (keluar && A.kantong > 0) p = sepanjang(A.kantong);
+    G.keluar.visible = !!p;
+    if (p) G.keluar.position.set(p[0] - G.bakiPusat[0], p[1] - G.bakiPusat[1], p[2] - G.bakiPusat[2]);
+    G.poros.rotation.x = -A.rollerSudut;
+    // sinar IR terang saat kantong melintas
+    const lewat = keluar && Math.abs(A.kantong - T_IR) < 0.07;
+    G.ir.material.opacity = lewat ? 0.95 : 0.4; G.ir.scale.set(lewat ? 2.2 : 1, 1, lewat ? 2.2 : 1);
+    G.kerucut.visible = kk === 'SIAP' || (kk === 'MENGELUARKAN' && A.kantong < 0.2);
+    G.kerucut.material.opacity = 0.1 + 0.1 * kedip;
+    // tangan masuk ceruk dari depan; jari ke sidik jari
+    G.kulit.opacity = V.potong ? 0.3 : 1; G.kulit.depthWrite = !V.potong;
+    const th = A.tanganT;
+    G.tangan.visible = th > 0.01;
+    G.tangan.position.set(0, -40 - (1 - th) * 180, 48);
+    G.jari.visible = !!A.jari;
+    G.jari.position.set(0, -64 - 26 - (1 - A.jariT) * 50, 128);
+    // layar: gambar ulang paling sering 4x/detik atau bila isinya berubah
+    if (t - layarT > 250) {
+      layarT = t;
+      const r = ringkasLayar(), kunci = JSON.stringify([r, k && k.aplikasi && k.aplikasi.dosisTercatat, k && k.dalamJangkauan, k && k.kotak.pakaiBaterai, k && k.kotak.antrean]);
+      if (kunci !== layarTerakhir) { layarTerakhir = kunci; gambarLayar(); G.layarTex.needsUpdate = true; }
+    }
+  }
+  renderer.render(scene, camera);
+  // Label titik hanya digeser bila kamera, ukuran, atau saklar berubah.
+  const me = camera.matrixWorld.elements;
+  const kunci = [me[12], me[13], me[14], me[8], me[9], me[10], vp.clientWidth, vp.clientHeight,
+    V.siap, V.hotspot, V.label, V.potong].map((x) => typeof x === 'number' ? x.toFixed(2) : x).join();
+  if (kunci !== kunciHS) { kunciHS = kunci; gambarHS(); }
+}
+if (renderer) {
+  ubahUkuran();
+  muatModel().catch((e) => { $('muat').textContent = 'Model CAD gagal dimuat: ' + e.message; console.error(e); });
+}
+requestAnimationFrame(langkah);
+setInterval(() => { if (S.k) tampil(); }, 1000); // detik kantong di baki dan jam dispenser
+
+// ------------------------------------------------------------------------------------------
+tampilChip(); tampil();
+if (APK) {
+  // Aplikasi mengirim keadaan dan bunyi langsung (DispenserLokalActivity.kirim).
+  window.dariApk = (jenis, d) => {
+    if (jenis === 'keadaan') terima({ ...d, diterimaRelay: Date.now() });
+    else if (jenis === 'bunyi') bunyi(d.pola);
+  };
+  // Bunyi di WebView aplikasi tidak menunggu ketukan.
+  $('bSuara').click();
+} else {
+  $('suara').classList.remove('hide');
+}
+</script>
+</body>
+</html>

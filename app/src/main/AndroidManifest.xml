@@ -26,6 +26,12 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Virtual dispenser (demo): keep the CPU and WiFi awake with the screen off. CHANGE_NETWORK_STATE
+         also lets KotakService run as a connectedDevice service without the Bluetooth permission. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- Reminders at the exact dose time (Android 12+ asks the user; see the warning banner). -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
@@ -48,6 +54,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Virtual dispenser on this same tablet: the 3D page from the APK's assets in a WebView -->
+        <activity
+            android:name=".ui.pasien.DispenserLokalActivity"
+            android:exported="false"
+            android:label="@string/lokal_judul"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
 
         <service
             android:name=".caregiver.CaregiverService"

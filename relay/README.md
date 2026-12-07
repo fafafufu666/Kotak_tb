@@ -19,6 +19,9 @@ one package is `firebase-admin`. Without it, or without the key, the relay runs 
 | `server.mjs` | The relay: HTTP routes, SQLite schema (wearers, caregivers, links, invites, events, days, push tokens, meta), SSE fan-out, offline and re-send timers. `PORT` (default 8787), `DB_PATH`, `LAN_ONLY` (default on) and `TICK_MS` (timer period, default 30 000; the test uses 200) env vars |
 | `push.mjs` | FCM push: high-priority data messages for ESKALASI and re-sends (and the legacy FALL/SOS), normal for the rest; drops tokens FCM rejects for good |
 | `web/index.html` | The PMO page in a browser (Indonesian), served at `/` and `/caregiver` (see below); a single self-contained page |
+| `dispenser.mjs` | Virtual dispenser for demos: pairing code, the page's and the app's SSE streams, sensor words page → app, state and sounds app → page (see below) |
+| `web/dispenser.html` | The virtual dispenser page at `/dispenser`: the dispenser's body in 3D from the CAD model (Three.js/WebGL, loaded from `web/aset/`, no CDN), in the style of an inspection viewer (camera presets, cutaway, hotspots, follow-cam, technical data, dose-cycle strip, slow-mo), labelled DISPENSER VIRTUAL / SIMULASI, with the demo guide |
+| `web/aset/` | Files that page can load from `/dispenser/aset/<file>`: Three.js r170 (`three.module.min.js`, `OrbitControls.js`, `RoomEnvironment.js`, MIT, see `three.LICENSE`) and the CAD model as meshes (`model.bin` + `parts.json`, made from `hardware/dispenser/step/assembled.step` by `hardware/dispenser/export_web.mjs`). Only the listed names are served |
 | `test.mjs` | End-to-end test: starts `server.mjs` on port 18787 with a throwaway database and drives the API |
 | `package.json` / `package-lock.json` | Node ≥ 22, `npm start` / `npm test`, the `firebase-admin` dependency |
 | `fall-bracelet-relay.service` | systemd unit for the Pi (replace `YOUR_PI_USER`); the name is left over from the fork |
@@ -52,6 +55,24 @@ ini" in Pengaturan, or automatically when the old address stops answering); the 
 For testing over USB instead of WiFi: `adb reverse tcp:8787 tcp:8787`, then the relay address in
 the app is `http://127.0.0.1:8787`, and the PMO page opens at the same address in the phone's
 browser.
+
+## Virtual dispenser (demo)
+
+`/dispenser` is a page for a second phone or tablet that plays the pouch dispenser's body; its brain
+is the simulated box in the patient app. Steps: [`docs/demo_dispenser_virtual.md`](../docs/demo_dispenser_virtual.md).
+
+| Route | Auth | What |
+|---|---|---|
+| `POST /v1/dispenser/kode` | patient | 6-digit pairing code, 10 minutes |
+| `POST /v1/dispenser/pasang` `{code}` | none | the page pairs; returns its token (replaces any earlier page) |
+| `GET /v1/dispenser/saya` | page | checks the page token |
+| `GET /v1/dispenser/stream?t=` | page (query, EventSource can't set headers) | SSE: `hello`, `keadaan`, `bunyi`, `apk` |
+| `POST /v1/dispenser/sensor` `{perintah}` | page | a sensor word (pattern `SENSOR` in `dispenser.mjs`, same as `PesanVirtual.POLA_SENSOR`) to the app |
+| `GET /v1/dispenser/apk-stream` | patient | SSE: `hello`, `sensor`, `halaman` |
+| `POST /v1/dispenser/keadaan` `{keadaan, bunyi?}` | patient | the box's state (and a sound) to the page |
+| `DELETE /v1/dispenser` | patient | forget the page |
+
+The relay keeps only the page's token hash (table `virtual_dispensers`); codes and the last state live in memory.
 
 ## Run on the Pi
 

@@ -47,6 +47,28 @@ async function listen(token, lastEventId) {
   })();
   return { got, close: () => ctrl.abort() };
 }
+/** Collects SSE messages from any stream path. */
+async function listenAt(path, headers) {
+  const ctrl = new AbortController();
+  const r = await fetch(base + path, { headers, signal: ctrl.signal });
+  const got = [];
+  (async () => {
+    let buf = '';
+    try {
+      for await (const chunk of r.body) {
+        buf += Buffer.from(chunk).toString();
+        let i;
+        while ((i = buf.indexOf('\n\n')) >= 0) {
+          const block = buf.slice(0, i); buf = buf.slice(i + 2);
+          const type = /^event: (.+)$/m.exec(block)?.[1];
+          const data = /^data: (.+)$/m.exec(block)?.[1];
+          if (type) got.push({ type, data: JSON.parse(data) });
+        }
+      }
+    } catch { /* aborted */ }
+  })();
+  return { got, close: () => ctrl.abort() };
+}
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const fall = (seq) => ({ deviceAddress: 'AA:BB:CC:00:11:22', seq, type: 'FALL', batteryPct: 80, occurredAt: Date.now(), impactG: 3.9, message: 'FALL detected — test' });
 
@@ -189,6 +211,81 @@ try {
 
   await api('DELETE', `/v1/caregivers/${c.caregiverId}`, w.token);
   assert.equal((await api('GET', '/v1/dashboard', c.token)).json.wearers.length, 0, 'unlinked caregiver sees nothing');
+
+  // --- Virtual dispenser: page <-> relay <-> patient app (dispenser.mjs) ---------------------
+  {
+    const html = await fetch(base + '/dispenser');
+    assert.equal(html.status, 200);
+    assert.match(await html.text(), /DISPENSER VIRTUAL \/ SIMULASI/, 'virtual dispenser page served, with its label');
+    const three = await fetch(base + '/dispenser/aset/three.module.min.js');
+    assert.equal(three.status, 200, 'Three.js served by the relay (no internet needed)');
+    assert.match(three.headers.get('content-type'), /javascript/);
+    const parts = await (await fetch(base + '/dispenser/aset/parts.json')).json();
+    assert.equal(parts.source, 'assembled.step', 'CAD manifest served');
+    const bin = await (await fetch(base + '/dispenser/aset/model.bin')).arrayBuffer();
+    const last = parts.parts.at(-1).index;
+    assert.equal(bin.byteLength, last.offset + last.length * 4, 'model.bin matches its manifest');
+    assert.equal((await fetch(base + '/dispenser/aset/..%2Fserver.mjs')).status, 404, 'only the listed files');
+    assert.equal((await fetch(base + '/dispenser/aset/dispenser.html')).status, 404);
+
+    const pasien = (await api('POST', '/v1/wearers', null, { name: 'Budi' })).json;
+    assert.equal((await api('POST', '/v1/dispenser/kode')).status, 401, 'a code needs the patient token');
+    const kode = (await api('POST', '/v1/dispenser/kode', pasien.token)).json;
+    assert.match(kode.code, /^\d{6}$/);
+    assert.equal((await api('POST', '/v1/dispenser/pasang', null, { code: '000000' === kode.code ? '111111' : '000000' })).status, 404);
+    const hal = (await api('POST', '/v1/dispenser/pasang', null, { code: kode.code })).json;
+    assert.equal(hal.nama, 'Budi');
+    assert.equal((await api('POST', '/v1/dispenser/pasang', null, { code: kode.code })).status, 404, 'a code works once');
+    assert.equal((await api('GET', '/v1/dispenser/saya', hal.token)).json.apkTersambung, false);
+
+    const apk = await listenAt('/v1/dispenser/apk-stream', { Authorization: `Bearer ${pasien.token}` });
+    await wait(150);
+    // The page's stream takes its token in the query string (EventSource can't set headers).
+    const page = await listenAt(`/v1/dispenser/stream?t=${encodeURIComponent(hal.token)}`, {});
+    await wait(150);
+    assert.deepEqual(apk.got[0], { type: 'hello', data: { dipasangkan: true, halamanTersambung: false } });
+    assert.ok(apk.got.some((m) => m.type === 'halaman' && m.data.tersambung), 'the app hears the page open');
+    assert.equal(page.got[0].type, 'hello');
+    assert.equal(page.got[0].data.apkTersambung, true);
+
+    // A sensor word goes to the app; the app's state and buzzer come back to the page.
+    const s1 = (await api('POST', '/v1/dispenser/sensor', hal.token, { perintah: 'jari' })).json;
+    assert.equal(s1.apkTersambung, true);
+    assert.equal((await api('POST', '/v1/dispenser/sensor', hal.token, { perintah: 'rm -rf' })).status, 400, 'only the known sensor words');
+    assert.equal((await api('POST', '/v1/dispenser/sensor', pasien.token, { perintah: 'jari' })).status, 401, 'the patient token is not a page token');
+    await wait(100);
+    const sensor = apk.got.find((m) => m.type === 'sensor');
+    assert.equal(sensor.data.perintah, 'jari');
+    assert.equal(sensor.data.id, s1.id);
+    const k = { v: 1, label: 'DISPENSER VIRTUAL / SIMULASI', kotak: { keadaan: 'SIAP', sisa: 12 }, hasil: { id: s1.id, perintah: 'jari', hasil: 'OK' } };
+    const r = (await api('POST', '/v1/dispenser/keadaan', pasien.token, { keadaan: k, bunyi: 'ALARM' })).json;
+    assert.deepEqual(r, { ok: true, halamanTersambung: true, dipasangkan: true });
+    await wait(100);
+    const st = page.got.find((m) => m.type === 'keadaan');
+    assert.equal(st.data.kotak.keadaan, 'SIAP');
+    assert.equal(st.data.hasil.hasil, 'OK');
+    assert.ok(page.got.some((m) => m.type === 'bunyi' && m.data.pola === 'ALARM'));
+
+    // A page opened later gets the last state at once.
+    const page2 = await listenAt(`/v1/dispenser/stream?t=${encodeURIComponent(hal.token)}`, {});
+    await wait(150);
+    assert.equal(page2.got[0].data.keadaan.kotak.keadaan, 'SIAP');
+    page2.close();
+
+    // The app going away is shown on the page.
+    apk.close();
+    await wait(150);
+    assert.ok(page.got.some((m) => m.type === 'apk' && m.data.tersambung === false), 'the page hears the app leave');
+
+    // Pairing again replaces the old page; unpairing drops it.
+    const kode2 = (await api('POST', '/v1/dispenser/kode', pasien.token)).json;
+    const hal2 = (await api('POST', '/v1/dispenser/pasang', null, { code: kode2.code })).json;
+    assert.equal((await api('GET', '/v1/dispenser/saya', hal.token)).status, 401, 'old page token revoked');
+    assert.equal((await api('GET', '/v1/dispenser/saya', hal2.token)).status, 200);
+    await api('DELETE', '/v1/dispenser', pasien.token);
+    assert.equal((await api('GET', '/v1/dispenser/saya', hal2.token)).status, 401, 'unpaired');
+    page.close();
+  }
 
   console.log('relay tests passed');
 } finally {

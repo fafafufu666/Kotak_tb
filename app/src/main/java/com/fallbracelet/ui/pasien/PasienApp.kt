@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -84,7 +85,15 @@ private fun TabUtama(vm: PasienViewModel, app: AppViewModel, demo: Boolean) {
     val tab = if (pilihan in tabs) pilihan else TabPasien.Beranda
     Scaffold(
         containerColor = WarnaPasien.Latar,
-        topBar = { if (demo) PitaDemo() },
+        topBar = {
+            val maya by vm.virtualAktif.collectAsState()
+            val settings by app.settings.collectAsState()
+            val virtual = maya && settings.deviceAddress == null
+            if (demo || virtual) Column(Modifier.statusBarsPadding()) {
+                if (virtual) Pita(R.string.virtual_penanda, WarnaPasien.Virtual)
+                if (demo) Pita(R.string.demo_penanda, WarnaPasien.Demo)
+            }
+        },
         bottomBar = {
             NavigationBar(containerColor = WarnaPasien.Kartu) {
                 tabs.forEach { t ->
@@ -98,7 +107,10 @@ private fun TabUtama(vm: PasienViewModel, app: AppViewModel, demo: Boolean) {
             }
         },
     ) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize()) {
+        // On a wide (landscape tablet) screen the cards stay readable: at most 760 dp, centred.
+        // The simulation tab keeps the whole width.
+        Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(if (tab == TabPasien.Simulasi) Modifier.fillMaxSize() else Modifier.widthIn(max = 760.dp).fillMaxSize()) {
             when (tab) {
                 TabPasien.Beranda -> BerandaScreen(vm, app)
                 TabPasien.Riwayat -> RiwayatScreen(vm)
@@ -106,18 +118,22 @@ private fun TabUtama(vm: PasienViewModel, app: AppViewModel, demo: Boolean) {
                 TabPasien.Simulasi -> SimulasiScreen(vm)
                 TabPasien.Pengaturan -> PengaturanScreen(vm, app)
             }
+            }
         }
     }
 }
 
-/** "DEMO" marker at the top while demo mode is on (PRD section 9). */
+/**
+ * Markers at the top: "DEMO" while demo mode is on (PRD section 9), and "DISPENSER VIRTUAL /
+ * SIMULASI" while the virtual dispenser page stands in for the real box.
+ */
 @Composable
-private fun PitaDemo() {
+private fun Pita(teks: Int, warna: Color) {
     Box(
-        Modifier.fillMaxWidth().background(WarnaPasien.Demo).statusBarsPadding().padding(vertical = 4.dp),
+        Modifier.fillMaxWidth().background(warna).padding(vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(stringResource(R.string.demo_penanda), color = Color.White, style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(teks), color = Color.White, style = MaterialTheme.typography.labelLarge)
     }
 }
 

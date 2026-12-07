@@ -119,6 +119,13 @@ DEMO_ALARM asks.
 | 0x03 | DEMO_ALARM — start the dose reminder now, for the demo |
 | 0x04 | STOP_ALARM — stop the reminder without giving a dose |
 
+## Virtual dispenser (not BLE)
+
+For demos, a web page can stand in for the dispenser's body (`relay/dispenser.mjs`,
+`relay/web/dispenser.html`); the brain is still `KotakSimulasi`, which speaks this protocol to the
+app. The page sends the firmware's serial bench words over the relay and gets the box's state
+back, so this protocol and its version are unchanged. See `docs/demo_dispenser_virtual.md`.
+
 ## Security
 
 The box requires an encrypted, bonded link for every characteristic, as the bracelet did
