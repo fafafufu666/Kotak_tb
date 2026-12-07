@@ -55,6 +55,8 @@ Berikutnya (02-12-2026): kotak sekarang **dispenser kantong** (`hardware/dispens
 - Belum diuji dari Rapikan PMO: penghapusan tiga saluran notifikasi lama pada pembaruan di atas versi lama (HP Samsung belum pernah punya saluran itu), push FCM dengan `detail`, dan mode pasien di HP Samsung sesudah kode gelang dihapus (mode pasien diuji ulang hanya lewat tes unit).
 
 - Dispenser virtual (05-12-2026, cabang `dispenser-virtual`; GitHub Actions: 148 tes unit lulus, APK ter-build; `relay/test.mjs` lulus; halaman diuji di Chrome headless dengan aplikasi tiruan, lihat `docs/hasil_uji.md` bagian "Uji virtual"): halaman `/dispenser` di relay menjadi badan dispenser untuk peragaan, kotak simulasi di aplikasi tetap otaknya. Kata sensor dari halaman (sama dengan perintah serial firmware) dijalankan `kotak/JembatanVirtual.kt` pada `KotakSimulasi`, jadi kejadian masuk ke jalur pencatatan yang sama; keadaan kotak, angka dari aplikasi, dan bunyi dikirim balik. Kartu "Dispenser virtual" di Pengaturan, pita "DISPENSER VIRTUAL / SIMULASI", `KotakService` dengan wake lock dan WiFi lock selama mode ini aktif. Protokol BLE tidak berubah (tetap v3). **Belum diuji dengan APK asli di tablet**, termasuk saat layar mati. Langkah demo: `docs/demo_dispenser_virtual.md`.
+- Dispenser satu tablet (06-12-2026, cabang `dispenser-satu-tablet`): tampilan 3D dispenser di dalam APK (WebView + jembatan JS ke `KotakSimulasi`, tanpa relay), paket terpisah `id.esgas.kotakobat.satutablet`, tema hijau poster (contoh A) di Beranda/Riwayat. Langkah demo: `docs/demo_satu_tablet.md`.
+- Digabung ke `main` 07-12-2026 (cabang `dispenser-virtual`, `dispenser-virtual-3d`, `dispenser-satu-tablet` lewat `gabung-semua-ke-main`; cabang lama dihapus). Build lokal sebelum digabung: 149 tes unit lulus, APK debug ter-build, `relay/test.mjs` lulus. Uji di tablet dengan layar mati 5–10 menit belum tercatat di `docs/hasil_uji.md`.
 
 ## 4. Belum dikerjakan
 - Merakit kotak: reed switch atau Hall, buzzer, dan magnet di kotak putar, disambung ke DevKit sesuai `firmware/kotak_obat/README.md`.
@@ -162,7 +164,7 @@ Asumsi Claude untuk dispenser virtual (05-12-2026):
 - Coba dispenser virtual di tablet sesuai `docs/demo_dispenser_virtual.md`, termasuk 5–10 menit dengan layar mati, lalu laporkan hasilnya agar dicatat di `docs/hasil_uji.md`.
 
 ## 8. Terakhir diperbarui
-05-12-2026, dispenser virtual (cabang `dispenser-virtual`, belum digabung). Sebelumnya: 25-11-2026, tautan BLE ke kotak asli
+07-12-2026, dispenser virtual, dispenser 3D, dan mode satu tablet digabung ke `main`. Sebelumnya: 05-12-2026, dispenser virtual; 25-11-2026, tautan BLE ke kotak asli
 
 - Kotak bertutup diganti dispenser kantong (02-12-2026; build lokal: 136 tes unit lulus, tes relay lulus, firmware dikompilasi untuk DevKit, belum dijalankan di papan). Protokol v3: `DOSE_TAKEN` (sidik jari pasien cocok, satu kantong lewat sinar IR, diangkat dari baki) menggantikan `LID_OPEN`/`LID_CLOSE` dan menjadi satu-satunya catatan "Sudah diminum (kotak)"; kejadian baru `FP_REJECTED`, `JAM`, `REFILLED`, `COMPLAINT`, `CARTRIDGE_EMPTY`; STATUS memuat sisa kantong dan listrik padam. Kotak memberi satu kantong per hari mulai awal jendela minum. Migrasi `pasien.db` 4 ke 5 mengubah catatan `LID_OPEN` lama menjadi dosis dari kotak. Teks persetujuan menyebut sidik jari (hanya disimpan di sensor kotak). Diuji di tablet Xiaomi (mode demo, kotak simulasi) 02-12-2026 21.10–21.16 WIB:
   - migrasi berjalan, riwayat lama tetap; Beranda "Dosis terakhir diambil", "Kartrid: 12 kantong";
