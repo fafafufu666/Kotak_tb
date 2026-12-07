@@ -40,3 +40,12 @@ Saklar "Pakai dispenser virtual" dan kode pasangan tetap ada untuk versi dua per
   menghitungnya sebagai dosis (halaman mengatakannya). Untuk dosis yang dihitung, pakai "Jam minum" di tab Simulasi dulu.
 - Rotasi layar tidak memulai ulang halaman.
 - Bila WebView sistem terlalu lama (Android System WebView), perbarui dari Play Store.
+
+## Fitur protokol v4 untuk diperagakan (07-12-2026, diuji di tablet)
+
+- **Kenop darurat** saat macet, **listrik padam** dengan baterai cadangan, **Daftar sidik jari**, dan
+  **wadah bepergian** (izin PMO, lalu kotak mengisi n kantong): tombolnya ada di halaman 3D dan di
+  Beranda/Pengaturan; langkahnya sama dengan `docs/demo_dispenser_virtual.md` langkah 7.
+- **Ada keluhan** di Beranda: kartu keluhan, pengingat khusus berganti ke pesan `ADA_KELUHAN` selama
+  `keluhan.jeda_pesan_hari`, dan keluhan diteruskan ke PMO bila relay terhubung.
+- Semua kejadian kotak tampil di Riwayat ("Catatan kotak").

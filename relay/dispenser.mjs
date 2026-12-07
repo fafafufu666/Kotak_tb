@@ -32,7 +32,7 @@ const ASET = {
 const CODE_TTL_MS = 10 * 60_000;
 const KEEPALIVE_MS = 25_000;
 
-export const SENSOR = /^(alarm|jari|jari lain|tangan|keluar|macet|ambil|bebas|keluhan|padam|listrik|jangkauan (ya|tidak)|atur-ulang|isi ([0-9]|[12][0-9]|30))$/;
+export const SENSOR = /^(alarm|jari|jari lain|tangan|keluar|macet|kenop|ambil|bebas|keluhan|padam|listrik|daftar|jangkauan (ya|tidak)|atur-ulang|isi ([0-9]|[12][0-9]|30))$/;
 const SOUNDS = new Set(['ALARM', 'CARI', 'OK', 'TOLAK']);
 
 export function dispenserRoutes({ db, HttpError, body, wearerAuth, sha, newToken, str, now }) {

@@ -9,7 +9,7 @@ import java.time.LocalDate
  * Plain Kotlin (no Android types) so it is unit tested.
  */
 
-/** `detail` of an ESKALASI, as the patient's phone sent it. */
+/** `detail` of an ESKALASI (or a complaint / travel request), as the patient's phone sent it. */
 data class DetailEskalasi(
     val tanggal: LocalDate?,
     val hariKe: Int?,
@@ -17,6 +17,13 @@ data class DetailEskalasi(
     /** Epoch ms of the last box opening; null = never opened. */
     val terakhirDibuka: Long?,
     val hariRawan: Boolean,
+    /** ESKALASI: the patient reported a complaint recently. */
+    val adaKeluhan: Boolean = false,
+    /** IZIN_BEPERGIAN: days of pouches asked for, and the last day away. */
+    val hari: Int? = null,
+    val sampai: LocalDate? = null,
+    /** KELUHAN: from the box's complaint button (else from the app). */
+    val dariKotak: Boolean = false,
 ) {
     companion object {
         fun dari(o: JSONObject?): DetailEskalasi? = o?.let {
@@ -26,12 +33,16 @@ data class DetailEskalasi(
                 terlewatBerturut = it.angkaAtauNull("terlewatBerturut"),
                 terakhirDibuka = it.panjangAtauNull("terakhirDibuka"),
                 hariRawan = it.optBoolean("hariRawan"),
+                adaKeluhan = it.optBoolean("adaKeluhan"),
+                hari = it.angkaAtauNull("hari"),
+                sampai = it.tanggalAtauNull("sampai"),
+                dariKotak = it.optBoolean("dariKotak"),
             )
         }
     }
 }
 
-/** One event from the relay. Only ESKALASI is shown to the PMO. */
+/** One event from the relay: ESKALASI, a complaint (KELUHAN) or a travel-case request (IZIN_BEPERGIAN). */
 data class KabarPmo(
     val id: Long,
     val wearerId: Long,
@@ -44,12 +55,18 @@ data class KabarPmo(
     val escalations: Int,
     val demo: Boolean,
     val detail: DetailEskalasi?,
+    /** IZIN_BEPERGIAN: the PMO's answer (true approved), null while open. */
+    val setuju: Boolean? = null,
 ) {
     val eskalasi: Boolean get() = type == ESKALASI
+    val keluhan: Boolean get() = type == KELUHAN
+    val izin: Boolean get() = type == IZIN_BEPERGIAN
     val dilihat: Boolean get() = ackedAt != null
 
     companion object {
         const val ESKALASI = "ESKALASI"
+        const val KELUHAN = "KELUHAN"
+        const val IZIN_BEPERGIAN = "IZIN_BEPERGIAN"
 
         fun dari(o: JSONObject) = KabarPmo(
             id = o.getLong("id"),
@@ -62,6 +79,7 @@ data class KabarPmo(
             escalations = o.optInt("escalations"),
             demo = o.optBoolean("demo"),
             detail = DetailEskalasi.dari(o.optJSONObject("detail")),
+            setuju = if (o.has("decision") && !o.isNull("decision")) o.optBoolean("decision") else null,
         )
     }
 }
@@ -109,6 +127,8 @@ data class PasienPmo(
     /** ESKALASI of the mode (demo or real) the patient's phone is in now, newest first. */
     val eskalasi: List<KabarPmo> get() = kabar.filter { it.eskalasi && sesuaiMode(it) }
     val belumDilihat: List<KabarPmo> get() = eskalasi.filter { !it.dilihat }
+    /** Complaints and travel requests of the patient phone's current mode, newest first. */
+    val permintaan: List<KabarPmo> get() = kabar.filter { (it.keluhan || it.izin) && sesuaiMode(it) }
 
     /** Whether [e] belongs to the mode the patient's phone is in now (unknown mode: yes). */
     fun sesuaiMode(e: KabarPmo): Boolean = ringkasan == null || e.demo == ringkasan.demo
@@ -179,7 +199,7 @@ object TampilanPmo {
     fun denganKabar(p: PasienPmo, e: KabarPmo): PasienPmo {
         val lama = p.kabar.firstOrNull { it.id == e.id }
         // A re-send or replay carries no ack fields; keep what is already known.
-        val baru = if (lama != null && e.ackedAt == null && lama.ackedAt != null) e.copy(ackedBy = lama.ackedBy, ackedAt = lama.ackedAt) else e
+        val baru = if (lama != null && e.ackedAt == null && lama.ackedAt != null) e.copy(ackedBy = lama.ackedBy, ackedAt = lama.ackedAt, setuju = lama.setuju) else e
         return p.copy(kabar = PasienPmo.urutkan(listOf(baru) + p.kabar.filter { it.id != e.id }))
     }
 
@@ -189,12 +209,12 @@ object TampilanPmo {
         return p.copy(
             ringkasan = r,
             hari = hari,
-            kabar = if (gantiMode) p.kabar.filter { !it.eskalasi || it.demo == r!!.demo } else p.kabar,
+            kabar = if (gantiMode) p.kabar.filter { it.demo == r!!.demo } else p.kabar,
         )
     }
 
-    fun denganDilihat(p: PasienPmo, eventId: Long, oleh: String, pada: Long): PasienPmo =
-        p.copy(kabar = p.kabar.map { if (it.id == eventId && it.ackedAt == null) it.copy(ackedBy = oleh, ackedAt = pada) else it })
+    fun denganDilihat(p: PasienPmo, eventId: Long, oleh: String, pada: Long, setuju: Boolean? = null): PasienPmo =
+        p.copy(kabar = p.kabar.map { if (it.id == eventId && it.ackedAt == null) it.copy(ackedBy = oleh, ackedAt = pada, setuju = setuju) else it })
 }
 
 // --- JSON helpers: the relay sends null for missing values -------------------------------------

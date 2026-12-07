@@ -136,7 +136,7 @@ class TautanBle(
 
     override suspend fun ack(seq: Long) = tulis(KotakProtokol.EVENT_ACK, KotakProtokol.tulisAck(seq))
 
-    override suspend fun perintah(p: Byte) = tulis(KotakProtokol.COMMAND, byteArrayOf(p))
+    override suspend fun perintah(p: Byte, arg: Byte?) = tulis(KotakProtokol.COMMAND, if (arg == null) byteArrayOf(p) else byteArrayOf(p, arg))
 
     override suspend fun tulisConfig(c: ConfigKotak): Boolean {
         val ok = tulis(KotakProtokol.CONFIG, KotakProtokol.tulisConfig(c))

@@ -24,7 +24,7 @@ object PembacaAturan {
 
     /** Key names of the top-level sections, in file order. */
     val BAGIAN = listOf(
-        "status_nilai", "pengobatan", "dosis", "hari_rawan", "eskalasi", "mode_bepergian", "pesan", "notifikasi",
+        "status_nilai", "pengobatan", "dosis", "hari_rawan", "eskalasi", "mode_bepergian", "keluhan", "pesan", "notifikasi",
     )
 
     /**
@@ -77,10 +77,11 @@ object PembacaAturan {
         val hariRawan = bagian("hari_rawan") { bacaHariRawan(it.getJSONObject("hari_rawan")) }
         val eskalasi = bagian("eskalasi") { bacaEskalasi(it.getJSONObject("eskalasi")) }
         val bepergian = bagian("mode_bepergian") { bacaBepergian(it.getJSONObject("mode_bepergian")) }
+        val keluhan = bagian("keluhan") { AturanKeluhan(it.getJSONObject("keluhan").angka("jeda_pesan_hari", min = 0)) }
         val pesan = bagian("pesan") { bacaDaftarPesan(it.getJSONArray("pesan")) }
         val notifikasi = bagian("notifikasi") { bacaNotifikasi(it.getJSONObject("notifikasi")) }
 
-        val aturan = AturanProgram(statusNilai, pengobatan, dosis, hariRawan, eskalasi, bepergian, pesan, notifikasi)
+        val aturan = AturanProgram(statusNilai, pengobatan, dosis, hariRawan, eskalasi, bepergian, pesan, notifikasi, keluhan)
         return HasilBacaAturan(aturan, peringatan)
     }
 
@@ -168,6 +169,7 @@ object PembacaAturan {
         pasienJamMinum = o.teks("pasien_jam_minum"),
         pasienHariRawan = o.teks("pasien_hari_rawan"),
         pmoEskalasi = o.teks("pmo_eskalasi"),
+        pmoKeluhan = if (o.has("pmo_keluhan")) o.teks("pmo_keluhan") else PMO_KELUHAN_BAWAAN,
     )
 
     private const val MENIT_SEHARI = 24 * 60

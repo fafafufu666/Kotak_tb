@@ -87,6 +87,13 @@ class NotifikasiPmo(private val context: Context) {
         context.getString(R.string.pd_notif_bepergian, Format.tanggal(sampai)),
     )
 
+    /** A complaint or a travel-case request: a plain notification (not the escalation alarm). */
+    fun permintaan(e: KabarPmo, nama: String) = info(
+        ID_PERMINTAAN + (e.id % 10_000).toInt(),
+        nama.ifBlank { context.getString(R.string.pd_pasien) },
+        if (e.izin) context.getString(R.string.pd_notif_izin, e.detail?.hari ?: 0) else context.getString(R.string.pd_notif_keluhan),
+    )
+
     /** For [CaregiverService] while there is no push and the stream keeps running in the background. */
     fun layanan(teks: String): Notification {
         pastikanSaluran()
@@ -150,6 +157,7 @@ class NotifikasiPmo(private val context: Context) {
         private const val ID_KABAR = 400_000
         private const val ID_TERPUTUS = 500_000
         private const val ID_BEPERGIAN = 510_000
+        private const val ID_PERMINTAAN = 530_000
     }
 }
 

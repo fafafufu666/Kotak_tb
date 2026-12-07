@@ -28,6 +28,7 @@ import com.fallbracelet.data.LogPengingat
 import com.fallbracelet.data.PasienDatabase
 import com.fallbracelet.data.PasienRepository
 import com.fallbracelet.data.PengaturanPasien
+import com.fallbracelet.data.PutusanIzin
 import com.fallbracelet.data.SettingsRepository
 import com.fallbracelet.data.SumberKejadian
 import com.fallbracelet.pengingat.PengingatPasien
@@ -90,7 +91,28 @@ data class KeadaanPasien(
     val periodeBepergian: List<PeriodeBepergian> = emptyList(),
     /** The stretch covering today, if travel mode is on (P9). */
     val bepergian: PeriodeBepergian? = null,
-)
+    /** Box events that aren't doses, complaints and travel requests of the current mode, oldest first. */
+    val catatanLain: List<KejadianPasien> = emptyList(),
+    /** The last complaint (box button or the app), if it is recent (`keluhan.jeda_pesan_hari`). */
+    val keluhanAktif: KejadianPasien? = null,
+    /** The travel-case request for today's travel stretch, if any (newest). */
+    val izinBepergian: KejadianPasien? = null,
+    /** The travel case filled after [izinBepergian] was approved. */
+    val wadahTerisi: KejadianPasien? = null,
+) {
+    /** The `kapan` of today's special-reminder message: no pressure while a complaint is recent. */
+    val kapanPesan: String get() = if (keluhanAktif != null) PasienManager.PESAN_ADA_KELUHAN else PasienManager.PESAN_HARI_RAWAN
+
+    /**
+     * Pouches for the travel case: the days of the travel stretch from today on (today's only if not
+     * taken yet), at most [KotakProtokol.BEPERGIAN_HARI_MAKS]; null when travel mode is off.
+     */
+    val hariWadahBepergian: Int? get() {
+        val b = bepergian ?: return null
+        val hari = (b.sampai.toEpochDay() - hariIniTanggal.toEpochDay() + 1).toInt() - (if (hariIni?.status?.tercatat == true) 1 else 0)
+        return hari.coerceIn(0, com.fallbracelet.kotak.KotakProtokol.BEPERGIAN_HARI_MAKS).takeIf { it > 0 }
+    }
+}
 
 /**
  * Patient-mode owner for the life of the process, like [BraceletManager] for the bracelet.
@@ -186,6 +208,7 @@ class PasienManager(
         // Demo rows count only while demo mode is on.
         val dipakai = kejadian.filter { p.demo.aktif || !it.demo }
         val dariKotak = dipakai.filter { it.jenis == JenisKejadian.DOSIS_KOTAK.name }.map { Instant.ofEpochMilli(it.waktu) }
+        val lain = kejadian.filter { it.demo == p.demo.aktif && it.jenis != JenisKejadian.DOSIS_KOTAK.name && it.jenis != JenisKejadian.KONFIRMASI_MANUAL.name }
         val manual = dipakai.filter { it.jenis == JenisKejadian.KONFIRMASI_MANUAL.name }.map { Instant.ofEpochMilli(it.waktu) }
 
         val hariKe = LogikaKepatuhan.hariKe(mulai, hariIniTanggal)
@@ -198,6 +221,13 @@ class PasienManager(
             bepergianPada = bepergianPada, dipantauSejak = dipantau,
         )
         val statusHarian = semua.map { it.status }
+        val bepergianHariIni = ModeBepergian.aktif(hariIniTanggal, periode)
+        // Only a request made within today's travel stretch counts.
+        val izin = bepergianHariIni?.let { b ->
+            lain.lastOrNull { it.jenis == JenisKejadian.IZIN_BEPERGIAN.name }?.takeIf {
+                !Instant.ofEpochMilli(it.waktu).atZone(zona).toLocalDate().isBefore(b.mulai)
+            }
+        }
         return KeadaanPasien(
             pengaturan = p,
             sekarang = sekarang,
@@ -221,7 +251,13 @@ class PasienManager(
             // In demo mode only this run's rows (see PasienRepository.demoSesi).
             eskalasi = esk.filter { if (p.demo.aktif) it.demo && it.perangkat == "demo-" + p.demo.sesi else !it.demo },
             periodeBepergian = periode,
-            bepergian = ModeBepergian.aktif(hariIniTanggal, periode),
+            bepergian = bepergianHariIni,
+            catatanLain = lain,
+            keluhanAktif = lain.lastOrNull { it.jenis == JenisKejadian.KELUHAN.name }?.takeIf {
+                !Instant.ofEpochMilli(it.waktu).isBefore(sekarang.minus(Duration.ofDays(a.keluhan.jedaPesanHari.toLong())))
+            },
+            izinBepergian = izin,
+            wadahTerisi = izin?.let { i -> lain.lastOrNull { it.jenis == JenisKejadian.WADAH_BEPERGIAN.name && it.waktu >= i.waktu } },
         )
     }
 
@@ -263,6 +299,50 @@ class PasienManager(
             diterimaPada = System.currentTimeMillis(), sumber = sumber.name, demo = demo,
             perangkat = perangkat, seqKotak = seq,
         )) != -1L
+    }
+
+    /**
+     * A box event that isn't a dose (jam, knob, power, refill, complaint, enrolment, travel case):
+     * kept for Riwayat, once per (box, seq). A complaint also goes to the PMO.
+     */
+    suspend fun catatKejadianKotak(jenis: JenisKejadian, waktu: Instant, sumber: SumberKejadian, perangkat: String, seq: Long, nilai: Int?): Boolean {
+        val demo = repo.pengaturan.first().demo.aktif
+        val baru = dao.tambahDariKotak(KejadianPasien(
+            jenis = jenis.name, waktu = waktu.toEpochMilli(),
+            diterimaPada = System.currentTimeMillis(), sumber = sumber.name, demo = demo,
+            perangkat = perangkat, seqKotak = seq, nilai = nilai,
+        )) != -1L
+        if (baru && jenis.name in JenisKejadian.KE_PMO) pemicuSinkron.trySend(Unit)
+        return baru
+    }
+
+    /** "Ada keluhan / efek samping" in the app: recorded, sent to the PMO, and the reminders go gentle. */
+    suspend fun catatKeluhan() {
+        val (waktu, demo) = sekarang()
+        dao.tambah(KejadianPasien(
+            jenis = JenisKejadian.KELUHAN.name, waktu = waktu.toEpochMilli(),
+            diterimaPada = System.currentTimeMillis(), sumber = SumberKejadian.PASIEN.name, demo = demo,
+        ))
+        pemicuSinkron.trySend(Unit)
+    }
+
+    /** Asks the PMO to allow filling the travel case for [hari] days; the box fills it only after a yes. */
+    suspend fun mintaIzinBepergian(hari: Int) {
+        val (waktu, demo) = sekarang()
+        dao.tambah(KejadianPasien(
+            jenis = JenisKejadian.IZIN_BEPERGIAN.name, waktu = waktu.toEpochMilli(),
+            diterimaPada = System.currentTimeMillis(), sumber = SumberKejadian.PASIEN.name, demo = demo, nilai = hari,
+        ))
+        pemicuSinkron.trySend(Unit)
+    }
+
+    /** Demo without a PMO phone: answers the travel request on the PMO's behalf (marked as demo). */
+    suspend fun putuskanIzinDemo(id: Long, setuju: Boolean) {
+        if (repo.pengaturan.first().demo.aktif) {
+            dao.catatPutusan(id, (if (setuju) PutusanIzin.SETUJU else PutusanIzin.TOLAK).name, PMO_DEMO, System.currentTimeMillis())
+            // Answered here, so it isn't sent to a PMO afterwards (relay id -1: never on the relay).
+            dao.kePmoTerkirim(id, System.currentTimeMillis(), -1)
+        }
     }
 
     /** The time the box should keep: the app's clock (the virtual one in demo mode) and the UTC offset. */
@@ -317,7 +397,7 @@ class PasienManager(
             val sudahTampil = log.count {
                 it.tanggal == p.tanggal.toString() && it.hasil == Tindakan.PESAN_KHUSUS.name && it.jenis != JenisPemicu.TUNDA.name
             }
-            val pesan = LogikaKepatuhan.pilihPesan(a.pesan, PESAN_HARI_RAWAN, LogikaKepatuhan.hariKe(k.tanggalMulai, p.tanggal))
+            val pesan = LogikaKepatuhan.pilihPesan(a.pesan, k.kapanPesan, LogikaKepatuhan.hariKe(k.tanggalMulai, p.tanggal))
             val tindakan = JadwalPengingat.tindakan(p, status, rawan, sudahTampil, a, adaPesan = pesan != null)
             simpanLog(p, demo, k.sekarang, tindakan.name, pesan?.id?.takeIf { tindakan == Tindakan.PESAN_KHUSUS })
             when (tindakan) {
@@ -462,25 +542,54 @@ class PasienManager(
                 .put("maksUlang", a.eskalasi.maksUlang)
                 .put("detail", JSONObject()
                     .put("tanggal", e.tanggal).put("hariKe", e.hariKe).put("terlewatBerturut", e.terlewatBerturut)
-                    .put("terakhirDibuka", e.terakhirDibuka ?: JSONObject.NULL).put("hariRawan", e.hariRawan)))
+                    .put("terakhirDibuka", e.terakhirDibuka ?: JSONObject.NULL).put("hariRawan", e.hariRawan)
+                    .put("adaKeluhan", k.keluhanAktif != null)))
             dao.eskalasiTerkirim(e.kunci, System.currentTimeMillis(), id)
+        }
+
+        for (e in dao.kePmoMenunggu()) {
+            val izin = e.jenis == JenisKejadian.IZIN_BEPERGIAN.name
+            val detail = JSONObject().put("tanggal", Instant.ofEpochMilli(e.waktu).atZone(zona).toLocalDate().toString())
+            if (izin) {
+                val b = k.bepergian
+                detail.put("hari", e.nilai).put("sampai", b?.sampai?.toString() ?: JSONObject.NULL)
+            } else {
+                detail.put("dariKotak", e.sumber != SumberKejadian.PASIEN.name)
+            }
+            val id = relay.kirimKePmo(JSONObject()
+                .put("deviceAddress", (if (e.demo) "demo-" + repo.demoSesi() else EskalasiEntity.PERANGKAT_NYATA) + "-p")
+                // The real receive time: unique per request on this phone, also after the records were cleared.
+                .put("seq", e.diterimaPada)
+                .put("type", e.jenis)
+                .put("occurredAt", e.waktu)
+                .put("message", if (izin) "Pasien meminta izin mengisi wadah bepergian untuk ${e.nilai} hari." else a.notifikasi.pmoKeluhan)
+                .put("demo", e.demo)
+                .put("detail", detail))
+            dao.kePmoTerkirim(e.id, System.currentTimeMillis(), id)
         }
 
         // Read from storage, not k: an ESKALASI recorded a moment ago may not be in k yet. Only the
         // last day's count, so one the PMO never opens doesn't keep the phone polling for good.
-        val menunggu = dao.jumlahBelumDilihat(System.currentTimeMillis() - 24 * 3600_000L) > 0
+        val menunggu = dao.jumlahBelumDilihat(System.currentTimeMillis() - 24 * 3600_000L) > 0 ||
+            dao.kePmoBelumDijawab(System.currentTimeMillis() - 24 * 3600_000L) > 0
         val ringkasan = ringkasanJson(k)
         val teks = ringkasan.toString()
         if (teks != ringkasanTerkirim || menunggu || System.currentTimeMillis() - ringkasanTerkirimPada >= SINKRON_MS) {
-            val status = relay.kirimStatusHarian(ringkasan)
+            val balasan = relay.kirimStatusHarian(ringkasan)
             ringkasanTerkirim = teks
             ringkasanTerkirimPada = System.currentTimeMillis()
-            for (st in status) {
+            for (st in balasan.eskalasi) {
                 val oleh = st.by ?: continue
                 dao.eskalasiDilihat(st.deviceAddress, LocalDate.ofEpochDay(st.seq).toString(), oleh, st.at ?: System.currentTimeMillis())
             }
+            for (j in balasan.jawaban) {
+                val putusan = j.setuju?.let { if (it) PutusanIzin.SETUJU.name else PutusanIzin.TOLAK.name }
+                dao.catatPutusanRelay(j.id, putusan, j.by, j.at)
+            }
         }
-        return dao.jumlahBelumDilihat(System.currentTimeMillis() - 24 * 3600_000L) > 0 || dao.eskalasiMenunggu().isNotEmpty()
+        val sehari = System.currentTimeMillis() - 24 * 3600_000L
+        return dao.jumlahBelumDilihat(sehari) > 0 || dao.eskalasiMenunggu().isNotEmpty() ||
+            dao.kePmoBelumDijawab(sehari) > 0 || dao.kePmoMenunggu().isNotEmpty()
     }
 
     /** STATUS_HARIAN: the last [HARI_RINGKASAN] days for the PMO's row, the day number and the mode. */
@@ -618,6 +727,10 @@ class PasienManager(
         private val POLA_CONTOH = listOf(true, true, true, true, true, false, false)
         /** The `kapan` of the special-reminder messages in the rules file (PRD section 8). */
         const val PESAN_HARI_RAWAN = "HARI_RAWAN"
+        /** Used instead of [PESAN_HARI_RAWAN] while a complaint is recent. */
+        const val PESAN_ADA_KELUHAN = "ADA_KELUHAN"
+        /** Who answered a travel request in demo mode without a PMO phone. */
+        const val PMO_DEMO = "PMO (demo)"
 
         fun awalan(demo: Boolean) = if (demo) "demo/" else ""
     }

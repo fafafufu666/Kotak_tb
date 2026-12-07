@@ -191,6 +191,69 @@
     <string name="kabar_menunggu">Kabar ke PMO: menunggu terkirim ke relay</string>
     <string name="kabar_terkirim">Kabar ke PMO: terkirim %1$s, belum dilihat</string>
     <string name="kabar_dilihat">Kabar ke PMO: dilihat oleh %1$s, %2$s</string>
+    <!-- Box events that are not doses, complaints and travel requests (Riwayat, Beranda) -->
+    <string name="catatan_sidik_jari_ditolak">Sidik jari lain ditolak kotak</string>
+    <string name="catatan_macet">Kotak macet saat mengeluarkan kantong</string>
+    <string name="catatan_kenop">Kantong dikeluarkan dengan kenop darurat</string>
+    <string name="catatan_kartrid_kosong">Kartrid kosong: tidak ada kantong untuk diberikan</string>
+    <string name="catatan_isi_ulang">Kartrid diisi ulang: %1$d kantong</string>
+    <string name="catatan_listrik_padam">Listrik padam, kotak memakai baterai cadangan</string>
+    <string name="catatan_listrik_pulih">Listrik kotak menyala lagi</string>
+    <string name="catatan_baterai_lemah">Baterai cadangan kotak lemah</string>
+    <string name="catatan_baterai">%1$s (baterai %2$d%%)</string>
+    <string name="catatan_terdaftar">Sidik jari pasien didaftarkan di kotak</string>
+    <string name="catatan_dihapus">Sidik jari pasien dihapus dari kotak</string>
+    <string name="catatan_wadah">Wadah bepergian diisi %1$d kantong (bukan dosis hari ini)</string>
+    <string name="catatan_keluhan_kotak">Keluhan dilaporkan lewat tombol kotak</string>
+    <string name="catatan_keluhan_aplikasi">Keluhan dilaporkan lewat aplikasi</string>
+    <string name="catatan_izin">Minta izin PMO mengisi wadah bepergian untuk %1$d hari</string>
+    <string name="catatan_pmo_menunggu">PMO: menunggu terkirim ke relay</string>
+    <string name="catatan_pmo_terkirim">PMO: terkirim, belum dijawab</string>
+    <string name="catatan_pmo_dilihat">PMO: dilihat oleh %1$s</string>
+    <string name="catatan_pmo_setuju">PMO: disetujui oleh %1$s</string>
+    <string name="catatan_pmo_tolak">PMO: ditolak oleh %1$s</string>
+
+    <!-- Complaint (Beranda) -->
+    <string name="keluhan_tombol">Ada keluhan atau efek samping?</string>
+    <string name="keluhan_tanya_judul">Laporkan keluhan?</string>
+    <string name="keluhan_tanya_isi">PMO-mu akan diberi tahu bahwa kamu punya keluhan (tanpa isi keluhannya). Pengingat dari aplikasi tidak akan mendesak selama beberapa hari. Ceritakan keluhanmu ke petugas kesehatan.</string>
+    <string name="keluhan_kirim">Laporkan</string>
+    <string name="keluhan_tercatat">Keluhan dilaporkan %1$s</string>
+
+    <!-- Travel case (Beranda, while travel mode is on) -->
+    <string name="wadah_judul">Wadah obat untuk bepergian</string>
+    <string name="wadah_minta">Minta izin PMO mengisi %1$d kantong</string>
+    <string name="wadah_minta_isi">Kotak hanya mengisi wadah bepergian setelah PMO menyetujui.</string>
+    <string name="wadah_menunggu">Menunggu persetujuan PMO untuk %1$d kantong.</string>
+    <string name="wadah_disetujui">Disetujui oleh %1$s. Taruh wadah di baki, lalu mulai dan tempelkan jari di kotak.</string>
+    <string name="wadah_ditolak">PMO (%1$s) tidak menyetujui. Bicarakan dengan PMO-mu.</string>
+    <string name="wadah_mulai">Mulai isi wadah (%1$d kantong)</string>
+    <string name="wadah_mulai_gagal">Kotak belum siap. Pastikan kotak tersambung dan tidak sedang memberi obat.</string>
+    <string name="wadah_dimulai">Kotak menunggu sidik jarimu (10 menit).</string>
+    <string name="wadah_simulasi">Tempelkan jari dan ambil wadah (simulasi)</string>
+    <string name="wadah_terisi">Wadah terisi %1$d kantong. Selama bepergian, tekan \"Saya sudah minum obat\" setiap hari.</string>
+    <string name="wadah_setuju_demo">Setujui sebagai PMO (demo)</string>
+    <string name="wadah_tolak_demo">Tolak (demo)</string>
+    <string name="wadah_minta_lagi">Minta izin lagi</string>
+
+    <!-- Box card, protocol v4 states -->
+    <string name="kotak_kenop_petunjuk">Putar kenop darurat di sisi kotak untuk mengeluarkan kantong, atau hubungi petugas.</string>
+    <string name="kotak_kenop_simulasi">Putar kenop darurat (simulasi)</string>
+    <string name="kotak_pendaftaran">Kotak menunggu sidik jari pasien untuk didaftarkan</string>
+    <string name="kotak_isi_wadah">Kotak siap mengisi wadah bepergian: tempelkan jari</string>
+    <string name="kotak_baterai_persen">Baterai cadangan %1$d%%</string>
+    <string name="kotak_sidik_belum">Sidik jari pasien belum terdaftar di kotak (Pengaturan → Sidik jari pasien).</string>
+
+    <!-- Fingerprint enrolment (Pengaturan) -->
+    <string name="sidik_judul">Sidik jari pasien</string>
+    <string name="sidik_terdaftar">Terdaftar di kotak. Data sidik jari hanya tersimpan di sensor kotak.</string>
+    <string name="sidik_belum">Belum terdaftar. Kotak tidak memberi obat sebelum sidik jari pasien didaftarkan.</string>
+    <string name="sidik_tidak_tersambung">Status belum diketahui: kotak belum tersambung.</string>
+    <string name="sidik_daftar">Daftarkan sidik jari</string>
+    <string name="sidik_hapus">Hapus sidik jari</string>
+    <string name="sidik_menunggu">Tempelkan jari pasien di sensor kotak (60 detik).</string>
+    <string name="sidik_tempel_simulasi">Tempelkan jari (simulasi)</string>
+    <string name="sidik_gagal">Kotak menolak perintah: pastikan tersambung dan sedang tidak memberi obat.</string>
     <string name="pmo_kabar_terakhir">Kabar terakhir ke PMO</string>
     <string name="pmo_kabar_isi">Dikirim bila %1$d dosis atau lebih terlewat berturut-turut.</string>
 
@@ -416,6 +479,20 @@
     <string name="pd_saluran_sambungan_isi">Tampil selama aplikasi menjaga sambungan ke relay di latar</string>
     <string name="pd_notif_terputus">HP pasien tidak terhubung sejak 15 menit lalu.</string>
     <string name="pd_notif_bepergian">Mode bepergian aktif sampai %1$s.</string>
+    <string name="pd_notif_keluhan">Pasien melaporkan keluhan. Buka aplikasi.</string>
+    <string name="pd_notif_izin">Pasien meminta izin mengisi wadah bepergian (%1$d hari).</string>
+    <string name="pd_permintaan">Keluhan dan permintaan</string>
+    <string name="pd_keluhan">Keluhan</string>
+    <string name="pd_keluhan_isi">Pasien melaporkan keluhan atau efek samping (isinya tidak dikirim). Sapa, dengarkan, dan bantu ia menghubungi petugas kesehatan.</string>
+    <string name="pd_keluhan_dari_kotak">Lewat tombol keluhan di kotak</string>
+    <string name="pd_izin">Izin wadah bepergian</string>
+    <string name="pd_izin_isi">Pasien meminta kotak mengisi wadah bepergian untuk %1$d hari.</string>
+    <string name="pd_izin_sampai">Bepergian sampai %1$s</string>
+    <string name="pd_setujui">Setujui</string>
+    <string name="pd_tolak">Tolak</string>
+    <string name="pd_disetujui_oleh">Disetujui oleh %1$s, %2$s</string>
+    <string name="pd_ditolak_oleh">Ditolak oleh %1$s, %2$s</string>
+    <string name="pd_ada_keluhan">Pasien sempat melaporkan keluhan.</string>
     <string name="pd_layanan_menyambung">Menyambung ke relay…</string>
     <string name="pd_layanan_belum_ada">Belum mendampingi siapa pun</string>
     <string name="pd_layanan_mendampingi">Mendampingi %1$s</string>

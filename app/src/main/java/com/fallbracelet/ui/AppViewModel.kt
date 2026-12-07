@@ -194,4 +194,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun nanti(eventId: Long) = cg.nanti(eventId)
+
+    fun putuskan(eventId: Long, setuju: Boolean) = viewModelScope.launch {
+        _mengirim.value += eventId
+        cg.putuskan(eventId, setuju)
+        _mengirim.value -= eventId
+    }
 }

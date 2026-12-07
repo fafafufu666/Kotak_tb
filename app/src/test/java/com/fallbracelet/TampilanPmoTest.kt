@@ -105,4 +105,31 @@ class TampilanPmoTest {
         assertEquals("Sari", b.kabar.single().ackedBy)
         assertTrue(b.belumDilihat.isEmpty())
     }
+    @Test
+    fun complaintsAndTravelRequests() {
+        val keluhan = """{"id": 10, "wearerId": 7, "type": "KELUHAN", "message": "x", "receivedAt": $sekarang, "ackedBy": null,
+            "ackedAt": null, "escalations": 0, "demo": false, "detail": {"tanggal": "2026-11-24", "dariKotak": true}}"""
+        val izin = """{"id": 11, "wearerId": 7, "type": "IZIN_BEPERGIAN", "message": "x", "receivedAt": $sekarang, "ackedBy": "Sari",
+            "ackedAt": $sekarang, "decision": false, "escalations": 0, "demo": false,
+            "detail": {"tanggal": "2026-11-24", "hari": 3, "sampai": "2026-11-26"}}"""
+        val izinDemo = izin.replace("\"id\": 11", "\"id\": 12").replace("\"demo\": false", "\"demo\": true")
+        val p = pasien(events = "[$keluhan, $izin, $izinDemo, ${eskalasi(1)}]")
+        assertEquals(listOf(10L, 11L), p.permintaan.map { it.id }.sorted())
+        assertEquals("requests are not escalations", listOf(1L), p.eskalasi.map { it.id })
+        val k = p.permintaan.first { it.keluhan }
+        assertTrue(k.detail!!.dariKotak)
+        assertNull(k.setuju)
+        val i = p.permintaan.first { it.izin }
+        assertEquals(false, i.setuju)
+        assertEquals(3, i.detail!!.hari)
+        assertEquals(LocalDate.of(2026, 11, 26), i.detail!!.sampai)
+        // Nothing rings for a complaint.
+        assertFalse(TampilanPmo.perluBerdering(k, p, sekarang))
+        // An approval heard on the stream.
+        val q = pasien(events = "[${izin.replace("\"ackedBy\": \"Sari\"", "\"ackedBy\": null").replace("\"ackedAt\": $sekarang", "\"ackedAt\": null").replace("\"decision\": false", "\"decision\": null")}]")
+        assertNull(q.permintaan.single().setuju)
+        val r = TampilanPmo.denganDilihat(q, 11, "Budi", sekarang, setuju = true)
+        assertEquals(true, r.permintaan.single().setuju)
+        assertEquals("Budi", r.permintaan.single().ackedBy)
+    }
 }

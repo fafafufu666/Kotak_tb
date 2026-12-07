@@ -102,7 +102,7 @@ fun PengaturanScreen(vm: PasienViewModel, app: AppViewModel) {
             // Box
             KartuPasien {
                 LabelBagian(stringResource(R.string.atur_kotak))
-                // The real box over BLE, or the simulated ESP32: both speak protocol v2
+                // The real box over BLE, or the simulated ESP32: both speak protocol v4
                 val asli = settings.deviceAddress != null
                 val cfg by vm.configKotak.collectAsState()
                 val uji by vm.ujiKotakDiterima.collectAsState()
@@ -134,6 +134,37 @@ fun PengaturanScreen(vm: PasienViewModel, app: AppViewModel) {
                     }
                 }
                 uji?.let { Text(stringResource(R.string.atur_kotak_uji_diterima, Format.waktu(it, java.time.ZoneId.systemDefault())), color = WarnaPasien.Baik) }
+            }
+
+            // Patient fingerprint (protocol v4 ENROLL / FP_DELETE): the template stays in the box's sensor
+            KartuPasien {
+                LabelBagian(stringResource(R.string.sidik_judul))
+                val st by vm.statusKotak.collectAsState()
+                val link by vm.linkKotak.collectAsState()
+                val tersambung = link == com.fallbracelet.ble.LinkState.CONNECTED
+                val status = st
+                Text(
+                    when {
+                        status == null || !tersambung -> stringResource(R.string.sidik_tidak_tersambung)
+                        status.sidikJariTerdaftar -> stringResource(R.string.sidik_terdaftar)
+                        else -> stringResource(R.string.sidik_belum)
+                    },
+                    color = if (status != null && tersambung && !status.sidikJariTerdaftar) WarnaPasien.Buruk else WarnaPasien.Teks,
+                )
+                if (status?.keadaan == com.fallbracelet.kotak.KeadaanKotak.PENDAFTARAN) {
+                    Text(stringResource(R.string.sidik_menunggu), color = WarnaPasien.Waspada)
+                }
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = vm::daftarSidikJari, enabled = tersambung) { Text(stringResource(R.string.sidik_daftar)) }
+                    if (status?.sidikJariTerdaftar == true) {
+                        OutlinedButton(onClick = vm::hapusSidikJari, enabled = tersambung) { Text(stringResource(R.string.sidik_hapus)) }
+                    }
+                    if (settings.deviceAddress == null && status?.keadaan == com.fallbracelet.kotak.KeadaanKotak.PENDAFTARAN) {
+                        Button(onClick = vm::tempelJariSimulasi) { Text(stringResource(R.string.sidik_tempel_simulasi)) }
+                    }
+                }
+                vm.pesanKotak?.let { Text(stringResource(it), color = WarnaPasien.Waspada, style = MaterialTheme.typography.bodySmall) }
             }
 
             // Virtual dispenser (design example A): orange band, "this tablet / another device" switch

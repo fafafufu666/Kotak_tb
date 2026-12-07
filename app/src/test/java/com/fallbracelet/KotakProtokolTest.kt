@@ -14,7 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** Protocol v3 byte layouts (PROTOCOL.md), and the Kotlin mirror against firmware/kotak_obat/ble_protocol.h. */
+/** Protocol v4 byte layouts (PROTOCOL.md), and the Kotlin mirror against firmware/kotak_obat/ble_protocol.h. */
 class KotakProtokolTest {
     private fun bytes(vararg v: Int) = ByteArray(v.size) { v[it].toByte() }
 
@@ -94,6 +94,8 @@ class KotakProtokolTest {
         assertEquals(KotakProtokol.FLAG_BATERAI_LEMAH, num("FLAG_LOW_BATT"))
         assertEquals(KotakProtokol.FLAG_CONFIG_DISETEL, num("FLAG_CONFIG_SET"))
         assertEquals(KotakProtokol.FLAG_PAKAI_BATERAI, num("FLAG_ON_BATTERY"))
+        assertEquals(KotakProtokol.FLAG_SIDIK_JARI_TERDAFTAR, num("FLAG_FP_ENROLLED"))
+        assertEquals(KotakProtokol.BEPERGIAN_HARI_MAKS, num("TRAVEL_DAYS_MAX"))
         assertEquals(KotakProtokol.KANTONG_TIDAK_DIKETAHUI, num("POUCHES_UNKNOWN"))
         assertEquals(KotakProtokol.ALARM_MENIT_MIN, num("ALARM_MIN_MIN"))
         assertEquals(KotakProtokol.ALARM_MENIT_MAKS, num("ALARM_MIN_MAX"))
@@ -104,17 +106,24 @@ class KotakProtokolTest {
         assertEquals(KeadaanKotak.MENGELUARKAN.kode, num("STATE_DISPENSING"))
         assertEquals(KeadaanKotak.DI_BAKI.kode, num("STATE_ON_TRAY"))
         assertEquals(KeadaanKotak.MACET.kode, num("STATE_JAM"))
+        assertEquals(KeadaanKotak.PENDAFTARAN.kode, num("STATE_ENROLL"))
+        assertEquals(KeadaanKotak.ISI_BEPERGIAN.kode, num("STATE_TRAVEL"))
         mapOf(
             "EVT_DOSE_TAKEN" to JenisKejadianKotak.DOSE_TAKEN, "EVT_FP_REJECTED" to JenisKejadianKotak.FP_REJECTED,
             "EVT_BOX_ON" to JenisKejadianKotak.BOX_ON, "EVT_LOW_BATTERY" to JenisKejadianKotak.LOW_BATTERY,
             "EVT_TEST" to JenisKejadianKotak.TEST, "EVT_JAM" to JenisKejadianKotak.JAM, "EVT_REFILLED" to JenisKejadianKotak.REFILLED,
             "EVT_COMPLAINT" to JenisKejadianKotak.COMPLAINT, "EVT_CARTRIDGE_EMPTY" to JenisKejadianKotak.CARTRIDGE_EMPTY,
+            "EVT_POWER" to JenisKejadianKotak.POWER, "EVT_MANUAL_RELEASE" to JenisKejadianKotak.MANUAL_RELEASE,
+            "EVT_FP_ENROLLED" to JenisKejadianKotak.FP_ENROLLED, "EVT_TRAVEL_FILLED" to JenisKejadianKotak.TRAVEL_FILLED,
         ).forEach { (n, j) -> assertEquals(n, j.kode, num(n)) }
         assertTrue("the old lid events are gone", "EVT_LID" !in h)
         assertEquals(PerintahKotak.FIND.toInt(), num("CMD_FIND"))
         assertEquals(PerintahKotak.TEST.toInt(), num("CMD_TEST"))
         assertEquals(PerintahKotak.DEMO_ALARM.toInt(), num("CMD_DEMO_ALARM"))
         assertEquals(PerintahKotak.STOP_ALARM.toInt(), num("CMD_STOP_ALARM"))
+        assertEquals(PerintahKotak.ENROLL.toInt(), num("CMD_ENROLL"))
+        assertEquals(PerintahKotak.TRAVEL_FILL.toInt(), num("CMD_TRAVEL_FILL"))
+        assertEquals(PerintahKotak.FP_DELETE.toInt(), num("CMD_FP_DELETE"))
     }
 
     private fun header(): File {

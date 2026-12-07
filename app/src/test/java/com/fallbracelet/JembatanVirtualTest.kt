@@ -214,12 +214,31 @@ class JembatanVirtualTest {
         assertEquals(168, a.getInt("totalHari"))
         assertEquals("USULAN", a.getString("statusNilai"))
         assertEquals("OK", j.getJSONObject("hasil").getString("hasil"))
-        assertTrue(j.getJSONObject("belumDibuat").has("keluhan_ke_pmo"))
+        assertTrue(j.getJSONObject("belumDibuat").has("layar_dispenser"))
         // The clock fields alone don't count as a change.
         u.t += 5_000
         val nanti = JembatanVirtual.keadaanJson(u.k.potret(u.t), app.copy(jamAplikasiMs = 999L), true, Triple(4L, "jari", HasilSensor.OK))
         assertEquals(JembatanVirtual.tanpaJam(j), JembatanVirtual.tanpaJam(nanti))
         // Without the app's numbers the page still gets the box.
         assertFalse(JembatanVirtual.keadaanJson(u.k.potret(u.t), null, false, null).has("aplikasi"))
+    }
+    @Test fun knobAndEnrolmentWords() {
+        val u = Uji()
+        assertEquals(HasilSensor.TIDAK_BERLAKU, u.s("kenop")) // not jammed
+        assertEquals(HasilSensor.OK, u.s("jari"))
+        assertEquals(HasilSensor.OK, u.s("tangan"))
+        assertEquals(HasilSensor.OK, u.s("macet"))
+        assertEquals(HasilSensor.OK, u.s("kenop"))
+        assertEquals(KeadaanKotak.DI_BAKI, u.keadaan())
+        assertEquals(JenisKejadianKotak.MANUAL_RELEASE, u.kejadian.last().jenis)
+        assertEquals(HasilSensor.OK, u.s("ambil", 20_000))
+        assertEquals(JenisKejadianKotak.DOSE_TAKEN, u.kejadian.last().jenis)
+        assertEquals(HasilSensor.OK, u.s("daftar"))
+        assertEquals(KeadaanKotak.PENDAFTARAN, u.keadaan())
+        assertEquals(HasilSensor.TERDAFTAR, u.s("jari"))
+        assertEquals(JenisKejadianKotak.FP_ENROLLED, u.kejadian.last().jenis)
+        val j = JembatanVirtual.keadaanJson(u.k.potret(u.t), null, true, null)
+        assertTrue(j.getJSONObject("kotak").getBoolean("sidikJariTerdaftar"))
+        assertEquals(100, j.getJSONObject("kotak").getInt("bateraiPersen"))
     }
 }

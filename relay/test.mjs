@@ -209,6 +209,39 @@ try {
   ps2.close();
   assert.deepEqual(real.days.map((d) => d.status), ['BELUM']);
 
+  // --- Complaint and travel-case request (protocol v4): PMO sees, answers; the patient phone hears it ---
+
+  const ps4 = await listen(pmo.token);
+  await wait(200);
+  const keluhan = (await api('POST', '/v1/events', p.token, {
+    deviceAddress: 'kotakobat-p', seq: 1765000000001, type: 'KELUHAN', occurredAt: Date.now(),
+    message: 'Pasien melaporkan keluhan.', detail: { tanggal: '2026-11-24', dariKotak: false },
+  })).json;
+  const izin = (await api('POST', '/v1/events', p.token, {
+    deviceAddress: 'kotakobat-p', seq: 1765000000002, type: 'IZIN_BEPERGIAN', occurredAt: Date.now(),
+    message: 'Pasien meminta izin mengisi wadah bepergian untuk 3 hari.', detail: { tanggal: '2026-11-24', hari: 3, sampai: '2026-11-26' },
+  })).json;
+  await wait(200);
+  assert.ok(ps4.got.some((m) => m.type === 'event' && m.data.id === izin.id && m.data.alarm === false), 'request reaches the PMO, not as an alarm');
+  let jawab = (await api('POST', '/v1/status-harian', p.token, { tanggal: '2026-11-24', demo: false, hari: [] })).json.jawabanPmo;
+  assert.deepEqual(jawab, [], 'nothing answered yet');
+  assert.equal((await api('POST', `/v1/events/${izin.id}/ack`, pmo.token)).status, 400, 'a request needs a decision, not a plain ack');
+  assert.equal((await api('POST', `/v1/events/${izin.id}/putusan`, pmo.token, {})).status, 400, 'setuju required');
+  assert.equal((await api('POST', `/v1/events/${keluhan.id}/putusan`, pmo.token, { setuju: true })).status, 400, 'only requests are decided');
+  assert.equal((await api('POST', `/v1/events/${izin.id}/putusan`, pmo.token, { setuju: true })).json.decided, true);
+  const kedua = (await api('POST', `/v1/events/${izin.id}/putusan`, pmo.token, { setuju: false })).json;
+  assert.equal(kedua.decided, false, 'the first answer stands');
+  assert.equal(kedua.setuju, true);
+  await api('POST', `/v1/events/${keluhan.id}/ack`, pmo.token);
+  await wait(200);
+  assert.ok(ps4.got.some((m) => m.type === 'ack' && m.data.eventId === izin.id && m.data.setuju === true), 'other PMOs hear the decision');
+  ps4.close();
+  jawab = (await api('POST', '/v1/status-harian', p.token, { tanggal: '2026-11-24', demo: false, hari: [] })).json.jawabanPmo;
+  assert.deepEqual(jawab.find((j) => j.id === izin.id), { id: izin.id, type: 'IZIN_BEPERGIAN', by: 'Ani', at: jawab.find((j) => j.id === izin.id).at, setuju: true });
+  assert.equal(jawab.find((j) => j.id === keluhan.id).setuju, null, 'a complaint is only seen');
+  assert.equal(jawab.find((j) => j.id === keluhan.id).by, 'Ani');
+  assert.equal((await api('GET', '/v1/dashboard', pmo.token)).json.wearers[0].events.find((e) => e.id === izin.id).decision, true);
+
   await api('DELETE', `/v1/caregivers/${c.caregiverId}`, w.token);
   assert.equal((await api('GET', '/v1/dashboard', c.token)).json.wearers.length, 0, 'unlinked caregiver sees nothing');
 

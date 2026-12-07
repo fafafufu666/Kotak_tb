@@ -19,7 +19,7 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import kotlin.random.Random
 
-/** The simulated ESP32 behaves like the dispenser firmware should (PRD 5.2 F1–F6), over protocol v3 bytes. */
+/** The simulated ESP32 behaves like the dispenser firmware should (PRD 5.2 F1–F6), over protocol v4 bytes. */
 class KotakSimulasiTest {
     private class Flash : FlashKotak {
         var isi: String? = null
@@ -412,5 +412,159 @@ class KotakSimulasiTest {
         assertEquals(n, hp.status.size)
         k.isiUlang(3, t0 + 6_000)
         assertEquals(3, hp.status.last().sisaKantong)
+    }
+    @Test fun powerCutIsRecordedAndTheBackupBatteryRunsTheBox() {
+        val k = kotakBaru()
+        val hp = Hp(k)
+        hp.sambung(epoch(2026, 11, 24, 7, 0), t0)
+        aturDosis(k, t0)
+        k.isiUlang(5, t0)
+        hp.ackSemua(t0)
+        k.detak(t0)
+        k.listrikPadam(true, t0 + 1)
+        val padam = hp.kejadian.last()
+        assertEquals(JenisKejadianKotak.POWER, padam.jenis)
+        assertEquals(1, padam.nilai)
+        hp.ackSemua(t0 + 1)
+        k.listrikPadam(true, t0 + 2) // no change, nothing new
+        assertEquals(padam.seq, hp.kejadian.last().seq)
+        // Still gives the dose on battery.
+        assertEquals(HasilSidikJari.DITERIMA, ambilDosis(k, t0 + 10))
+        hp.ackSemua(t0 + 40_000)
+        // Drains about 1 %/min; LOW_BATTERY once at 20 %.
+        var t = t0 + 40_000
+        repeat(90) { t += 60_000; k.detak(t); hp.ackSemua(t) }
+        assertEquals(1, hp.kejadian.count { it.jenis == JenisKejadianKotak.LOW_BATTERY })
+        assertTrue(st(k, t).bateraiLemah)
+        assertTrue(st(k, t).bateraiPersen!! >= 5)
+        k.listrikPadam(false, t + 1)
+        assertEquals(JenisKejadianKotak.POWER, hp.kejadian.last().jenis)
+        assertEquals(0, hp.kejadian.last().nilai)
+    }
+
+    @Test fun emergencyKnobReleasesAJammedPouch() {
+        val k = kotakBaru()
+        val hp = Hp(k)
+        hp.sambung(epoch(2026, 11, 24, 7, 0), t0)
+        aturDosis(k, t0)
+        k.isiUlang(6, t0)
+        hp.ackSemua(t0)
+        assertFalse(k.kenopDarurat(t0)) // not jammed: nothing
+        k.sidikJari(true, t0 + 1)
+        k.tangan(t0 + 2)
+        k.macet(t0 + 10_000)
+        hp.ackSemua(t0 + 10_000)
+        assertTrue(k.kenopDarurat(t0 + 20_000))
+        assertEquals(JenisKejadianKotak.MANUAL_RELEASE, hp.kejadian.last().jenis)
+        assertEquals(KeadaanKotak.DI_BAKI, st(k, t0 + 20_000).keadaan)
+        assertEquals(5, k.sisa)
+        hp.ackSemua(t0 + 20_000)
+        k.kantongDiambil(t0 + 30_000)
+        assertEquals(JenisKejadianKotak.DOSE_TAKEN, hp.kejadian.last().jenis)
+    }
+
+    @Test fun enrolTheFingerThenDeleteIt() {
+        val k = KotakSimulasi(Flash(), Random(7), terdaftarAwal = false).apply { hidup(t0) }
+        val hp = Hp(k)
+        hp.sambung(epoch(2026, 11, 24, 7, 0), t0)
+        aturDosis(k, t0)
+        k.isiUlang(5, t0)
+        hp.ackSemua(t0)
+        assertFalse(st(k, t0).sidikJariTerdaftar)
+        assertEquals(HasilSidikJari.BELUM_TERDAFTAR, k.sidikJari(true, t0 + 1))
+        assertTrue(k.tulis(P.COMMAND, byteArrayOf(PerintahKotak.ENROLL), t0 + 2))
+        assertEquals(KeadaanKotak.PENDAFTARAN, st(k, t0 + 2).keadaan)
+        assertEquals(HasilSidikJari.TERDAFTAR, k.sidikJari(true, t0 + 3))
+        assertEquals(JenisKejadianKotak.FP_ENROLLED, hp.kejadian.last().jenis)
+        assertEquals(0, hp.kejadian.last().nilai)
+        assertTrue(st(k, t0 + 3).sidikJariTerdaftar)
+        assertEquals(KeadaanKotak.SIAGA, st(k, t0 + 3).keadaan)
+        assertEquals(HasilSidikJari.DITERIMA, ambilDosis(k, t0 + 10))
+        hp.ackSemua(t0 + 50_000)
+        // ENROLL that nobody answers ends after a minute.
+        k.tulis(P.COMMAND, byteArrayOf(PerintahKotak.ENROLL), t0 + 60_000)
+        k.detak(t0 + 121_000)
+        assertEquals(KeadaanKotak.SIAGA, st(k, t0 + 121_000).keadaan)
+        assertTrue(k.tulis(P.COMMAND, byteArrayOf(PerintahKotak.FP_DELETE), t0 + 122_000))
+        assertEquals(1, hp.kejadian.last().nilai)
+        assertFalse(st(k, t0 + 122_000).sidikJariTerdaftar)
+    }
+
+    @Test fun enrolmentSurvivesARestartAndOldBoxesCountAsEnrolled() {
+        val flash = Flash()
+        val k = KotakSimulasi(flash, Random(7), terdaftarAwal = false).apply { hidup(t0) }
+        assertFalse(k.terdaftar)
+        k.sambung()
+        k.tulis(P.COMMAND, byteArrayOf(PerintahKotak.ENROLL), t0)
+        k.sidikJari(true, t0 + 1)
+        val k2 = KotakSimulasi(flash, Random(8), terdaftarAwal = false).apply { hidup(t0 + 10) }
+        assertTrue(k2.terdaftar)
+        // A flash saved before enrolment existed has no "terdaftar" key.
+        val lama = Flash().apply { isi = flash.isi!!.replace(",\"terdaftar\":true", "").replace("\"terdaftar\":true,", "") }
+        assertFalse(lama.isi!!.contains("terdaftar"))
+        assertTrue(KotakSimulasi(lama, Random(9), terdaftarAwal = false).apply { hidup(t0) }.terdaftar)
+    }
+
+    @Test fun travelFillGivesTheApprovedDaysAndDoesNotCountAsTodaysDose() {
+        val k = kotakBaru()
+        val hp = Hp(k)
+        hp.sambung(epoch(2026, 11, 24, 7, 0), t0)
+        aturDosis(k, t0)
+        k.isiUlang(10, t0)
+        hp.ackSemua(t0)
+        assertFalse(k.tulis(P.COMMAND, byteArrayOf(PerintahKotak.TRAVEL_FILL), t0)) // no day count
+        assertFalse(k.tulis(P.COMMAND, byteArrayOf(PerintahKotak.TRAVEL_FILL, 8), t0)) // over 7
+        assertTrue(k.tulis(P.COMMAND, byteArrayOf(PerintahKotak.TRAVEL_FILL, 3), t0))
+        assertEquals(KeadaanKotak.ISI_BEPERGIAN, st(k, t0).keadaan)
+        assertEquals(HasilSidikJari.DITERIMA, k.sidikJari(true, t0 + 1))
+        assertTrue(k.tangan(t0 + 2))
+        k.kantongTerhitung(t0 + 3_000)
+        k.kantongTerhitung(t0 + 6_000)
+        assertEquals(KeadaanKotak.MENGELUARKAN, st(k, t0 + 6_000).keadaan)
+        assertEquals(1, k.potret(t0 + 6_000).isiBepergian)
+        k.kantongTerhitung(t0 + 9_000)
+        assertEquals(KeadaanKotak.DI_BAKI, st(k, t0 + 9_000).keadaan)
+        k.kantongDiambil(t0 + 20_000)
+        val isi = hp.kejadian.last()
+        assertEquals(JenisKejadianKotak.TRAVEL_FILLED, isi.jenis)
+        assertEquals(3, isi.nilai)
+        assertEquals(7, isi.sisaKantong)
+        hp.ackSemua(t0 + 20_000)
+        // Today's dose is still due and given as usual.
+        assertEquals(HasilSidikJari.DITERIMA, ambilDosis(k, t0 + 30_000))
+        assertEquals(JenisKejadianKotak.DOSE_TAKEN, hp.kejadian.last().jenis)
+    }
+
+    @Test fun travelFillStopsWhenTheCartridgeRunsOut() {
+        val k = kotakBaru()
+        val hp = Hp(k)
+        hp.sambung(epoch(2026, 11, 24, 7, 0), t0)
+        aturDosis(k, t0)
+        k.isiUlang(2, t0)
+        hp.ackSemua(t0)
+        k.tulis(P.COMMAND, byteArrayOf(PerintahKotak.TRAVEL_FILL, 5), t0)
+        k.sidikJari(true, t0 + 1)
+        k.tangan(t0 + 2)
+        k.kantongTerhitung(t0 + 3_000)
+        k.kantongTerhitung(t0 + 6_000)
+        assertEquals(KeadaanKotak.DI_BAKI, st(k, t0 + 6_000).keadaan)
+        assertEquals(JenisKejadianKotak.CARTRIDGE_EMPTY, hp.kejadian.last().jenis)
+        hp.ackSemua(t0 + 6_000)
+        k.kantongDiambil(t0 + 10_000)
+        assertEquals(JenisKejadianKotak.TRAVEL_FILLED, hp.kejadian.last().jenis)
+        assertEquals(2, hp.kejadian.last().nilai)
+    }
+
+    @Test fun anUnusedTravelFillLapses() {
+        val k = kotakBaru()
+        val hp = Hp(k)
+        hp.sambung(epoch(2026, 11, 24, 12, 0), t0)
+        k.isiUlang(5, t0)
+        k.tulis(P.COMMAND, byteArrayOf(PerintahKotak.TRAVEL_FILL, 2), t0)
+        k.detak(t0 + 9 * 60_000)
+        assertEquals(KeadaanKotak.ISI_BEPERGIAN, st(k, t0 + 9 * 60_000).keadaan)
+        k.detak(t0 + 10 * 60_000)
+        assertEquals(KeadaanKotak.SIAGA, st(k, t0 + 10 * 60_000).keadaan)
+        assertEquals(null, k.potret(t0 + 10 * 60_000).isiBepergian)
     }
 }

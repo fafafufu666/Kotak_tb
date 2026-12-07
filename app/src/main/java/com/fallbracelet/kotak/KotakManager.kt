@@ -11,6 +11,7 @@ import com.fallbracelet.PasienManager
 import com.fallbracelet.ble.LinkState
 import com.fallbracelet.data.AppMode
 import com.fallbracelet.data.AppSettings
+import com.fallbracelet.data.JenisKejadian
 import com.fallbracelet.data.SumberKejadian
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -29,12 +30,13 @@ import java.time.Instant
  * Patient mode's medicine box (PRD 5). With a box paired (P3) it is the real ESP32 over BLE
  * ([TautanBle]); after "Lewati, pakai kotak simulasi" it is [KotakSimulasi], an ESP32 stand-in
  * inside the app reached through [TautanSimulasi]. Both are the pouch dispenser and speak
- * protocol v3, and this class does the same with either:
+ * protocol v4, and this class does the same with either:
  * - connects while patient mode is set up, sets the box clock (the app's clock, so the virtual one
  *   in demo mode) and writes the dose time, alarm length and early window when they change;
  * - stores each DOSE_TAKEN (fingerprint accepted, pouch lifted off the tray) through
  *   [PasienManager.catatDariKotak] (box time, or receive time if the box clock wasn't set), then
- *   ACKs it, so the box only drops it once it is stored. The other events are only logged;
+ *   ACKs it, so the box only drops it once it is stored. The other events (jam, knob, power,
+ *   refill, complaint, enrolment, travel case) are stored the same way for Riwayat;
  * - keeps [KotakService] running while the real box is in use, and plays the simulated buzzer.
  */
 class KotakManager(
@@ -184,16 +186,14 @@ class KotakManager(
     private suspend fun tangani(t: TautanKotak, e: KejadianKotak) {
         val asli = t is TautanBle
         Log.i(TAG, "Event ${e.seq} ${e.jenis} from ${if (asli) "box" else "simulated box"}")
+        val waktu = if (e.epochDetik > 0) Instant.ofEpochSecond(e.epochDetik) else Instant.ofEpochSecond(pasien.waktuUntukKotak().first)
+        val nama = if (asli) t.config.value?.nama ?: hp.value.deviceName ?: (t as TautanBle).alamat else simulasi.nama
+        val sumber = if (asli) SumberKejadian.KOTAK else SumberKejadian.SIMULASI
         when (e.jenis) {
-            JenisKejadianKotak.DOSE_TAKEN -> {
-                val waktu = if (e.epochDetik > 0) Instant.ofEpochSecond(e.epochDetik) else Instant.ofEpochSecond(pasien.waktuUntukKotak().first)
-                val nama = if (asli) t.config.value?.nama ?: hp.value.deviceName ?: (t as TautanBle).alamat else simulasi.nama
-                pasien.catatDariKotak(waktu, if (asli) SumberKejadian.KOTAK else SumberKejadian.SIMULASI, nama, e.seq)
-            }
+            JenisKejadianKotak.DOSE_TAKEN -> pasien.catatDariKotak(waktu, sumber, nama, e.seq)
             JenisKejadianKotak.TEST -> _ujiDiterima.value = Instant.now()
-            // FP_REJECTED, JAM, REFILLED, COMPLAINT, CARTRIDGE_EMPTY, BOX_ON, LOW_BATTERY: not
-            // recorded yet; the box's state (jam, pouches left, power) shows from STATUS.
-            else -> Unit
+            JenisKejadianKotak.BOX_ON -> Unit
+            else -> jenisCatatan(e)?.let { (jenis, nilai) -> pasien.catatKejadianKotak(jenis, waktu, sumber, nama, e.seq, nilai) }
         }
         t.ack(e.seq)
     }
@@ -249,6 +249,39 @@ class KotakManager(
         )
     }
 
+    /** Asks the box to register the patient's finger (ENROLL): the next finger on its sensor. */
+    suspend fun daftarSidikJari(): Boolean = tautan.perintah(PerintahKotak.ENROLL)
+
+    /** Removes the registered finger (FP_DELETE), e.g. when the patient leaves the programme. */
+    suspend fun hapusSidikJari(): Boolean = tautan.perintah(PerintahKotak.FP_DELETE)
+
+    /** After the PMO approved: the box fills the travel case with [hari] pouches once the patient's finger is on it. */
+    suspend fun isiWadahBepergian(hari: Int): Boolean =
+        tautan.perintah(PerintahKotak.TRAVEL_FILL, hari.coerceIn(1, KotakProtokol.BEPERGIAN_HARI_MAKS).toByte())
+
+    /** The simulated box's fingerprint sensor, for enrolment in Pengaturan (simulated box only). */
+    fun tempelJariSimulasi(): HasilSidikJari = simulasi.sidikJari(true, System.currentTimeMillis())
+
+    /**
+     * The simulated box fills the travel case after TRAVEL_FILL: finger, hand, the pouches through the
+     * beam one by one, the case lifted off. False if the box wasn't waiting for it.
+     */
+    suspend fun isiWadahSimulasi(): Boolean {
+        val now = { System.currentTimeMillis() }
+        if (simulasi.sidikJari(true, now()) != HasilSidikJari.DITERIMA) return false
+        if (!simulasi.tangan(now())) return false
+        while (simulasi.potret(now()).status.keadaan == KeadaanKotak.MENGELUARKAN) {
+            delay(KELUAR_MS / 2)
+            simulasi.kantongTerhitung(now())
+        }
+        delay(AMBIL_MS)
+        simulasi.kantongDiambil(now())
+        return true
+    }
+
+    /** The simulated box's emergency knob (only does something while it is jammed). */
+    fun kenopDaruratSimulasi(): Boolean = simulasi.kenopDarurat(System.currentTimeMillis())
+
     /** P3 "Uji bunyi" / FIND. */
     fun cari() = scope.launch { tautan.perintah(PerintahKotak.FIND) }
 
@@ -272,12 +305,27 @@ class KotakManager(
         }
     }
 
-    private companion object {
-        const val TAG = "KotakManager"
-        const val KUNCI_FLASH = "flash"
-        const val DETAK_MS = 500L
-        const val KELUAR_MS = 1_500L
-        const val AMBIL_MS = 1_000L
-        const val SISA_SIMULASI = 12
+    companion object {
+        /** How a box event other than a dose is stored; null for those not kept. */
+        fun jenisCatatan(e: KejadianKotak): Pair<JenisKejadian, Int?>? = when (e.jenis) {
+            JenisKejadianKotak.FP_REJECTED -> JenisKejadian.SIDIK_JARI_DITOLAK to null
+            JenisKejadianKotak.JAM -> JenisKejadian.MACET to null
+            JenisKejadianKotak.MANUAL_RELEASE -> JenisKejadian.KENOP_DARURAT to null
+            JenisKejadianKotak.CARTRIDGE_EMPTY -> JenisKejadian.KARTRID_KOSONG to null
+            JenisKejadianKotak.REFILLED -> JenisKejadian.ISI_ULANG to e.nilai
+            JenisKejadianKotak.COMPLAINT -> JenisKejadian.KELUHAN to null
+            JenisKejadianKotak.POWER -> (if (e.nilai == 1) JenisKejadian.LISTRIK_PADAM else JenisKejadian.LISTRIK_PULIH) to e.bateraiPersen
+            JenisKejadianKotak.LOW_BATTERY -> JenisKejadian.BATERAI_LEMAH to e.bateraiPersen
+            JenisKejadianKotak.FP_ENROLLED -> (if (e.nilai == 0) JenisKejadian.SIDIK_JARI_TERDAFTAR else JenisKejadian.SIDIK_JARI_DIHAPUS) to null
+            JenisKejadianKotak.TRAVEL_FILLED -> JenisKejadian.WADAH_BEPERGIAN to e.nilai
+            JenisKejadianKotak.DOSE_TAKEN, JenisKejadianKotak.TEST, JenisKejadianKotak.BOX_ON, JenisKejadianKotak.TIDAK_DIKENAL -> null
+        }
+
+        private const val TAG = "KotakManager"
+        private const val KUNCI_FLASH = "flash"
+        private const val DETAK_MS = 500L
+        private const val KELUAR_MS = 1_500L
+        private const val AMBIL_MS = 1_000L
+        private const val SISA_SIMULASI = 12
     }
 }

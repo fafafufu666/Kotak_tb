@@ -1,5 +1,5 @@
-// Flash (NVS): the event queue, the event counter, the dose settings, the pouch count and when
-// today's pouch was taken survive a power cut
+// Flash (NVS): the event queue, the event counter, the dose settings, the pouch count, when
+// today's pouch was taken and whether a finger is registered survive a power cut
 // (PRD F2). Same rules as the app's simulated box (kotak/KotakSimulasi.kt).
 #pragma once
 #include <stdint.h>
@@ -25,6 +25,10 @@ uint8_t pouches();
 void setPouches(uint8_t n);
 uint32_t lastTaken();
 void setLastTaken(uint32_t unixTime);
+// Whether the patient's finger is registered in the fingerprint sensor (the template itself stays in
+// the sensor). A box from before protocol v4 has no key and counts as registered.
+bool enrolled();
+void setEnrolled(bool on);
 const EventPacket* front();     // oldest waiting event, or nullptr
 bool ack(uint32_t seq);         // drops the oldest if it has this seq
 uint16_t queued();

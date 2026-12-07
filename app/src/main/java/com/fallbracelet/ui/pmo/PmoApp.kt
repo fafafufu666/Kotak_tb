@@ -122,7 +122,7 @@ fun PmoApp(vm: AppViewModel) {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     PeringatanPmo()
                     if (terhubung) {
-                        pasien.forEach { p -> key(p.id) { KartuPasienPmo(p, sekarang, mengirim, vm::acknowledge) } }
+                        pasien.forEach { p -> key(p.id) { KartuPasienPmo(p, sekarang, mengirim, vm::acknowledge, vm::putuskan) } }
                         if (pasien.isEmpty()) KartuPasien { Text(stringResource(R.string.pd_belum_mendampingi), color = WarnaPasien.Redup) }
                         KartuRelay(settings.relayUrl, stream, galat)
                     }
@@ -203,7 +203,7 @@ private fun KotakKabar(b: Berdering, lainnya: Int, mengirim: Boolean, tandai: (L
 }
 
 @Composable
-private fun KartuPasienPmo(p: PasienPmo, sekarang: Long, mengirim: Set<Long>, tandai: (Long) -> Unit) {
+private fun KartuPasienPmo(p: PasienPmo, sekarang: Long, mengirim: Set<Long>, tandai: (Long) -> Unit, putuskan: (Long, Boolean) -> Unit) {
     val context = LocalContext.current
     val r = p.ringkasan
     val terbuka = p.belumDilihat
@@ -246,6 +246,16 @@ private fun KartuPasienPmo(p: PasienPmo, sekarang: Long, mengirim: Set<Long>, ta
                     onClick = { tandai(atas.id) }, enabled = atas.id !in mengirim, modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = WarnaPasien.Buruk),
                 ) { Text(stringResource(if (atas.id in mengirim) R.string.pd_mengirim else R.string.pd_tandai_dilihat)) }
+            }
+        }
+        // Complaints and travel-case requests (protocol v4): open ones first
+        val permintaan = p.permintaan.sortedBy { it.dilihat }
+        if (permintaan.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            LabelBagian(stringResource(R.string.pd_permintaan))
+            permintaan.take(10).forEachIndexed { i, e ->
+                if (i > 0) HorizontalDivider(Modifier.padding(vertical = 10.dp), color = WarnaPasien.Garis)
+                BarisPermintaan(e, sekarang, e.id in mengirim, tandai, putuskan)
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -308,6 +318,7 @@ private fun BarisKabar(e: KabarPmo, sekarang: Long, mengirim: Boolean, tandai: (
             )
         }
         d?.terlewatBerturut?.takeIf { it > 0 }?.let { Text(stringResource(R.string.pd_terlewat_berturut, it)) }
+        if (d?.adaKeluhan == true) Text(stringResource(R.string.pd_ada_keluhan), color = WarnaPasien.Waspada, style = MaterialTheme.typography.bodySmall)
         Text(
             terakhirDibuka(context, d?.terakhirDibuka) + " · " +
                 stringResource(R.string.pd_dikirim, Format.jam(Instant.ofEpochMilli(e.receivedAt), zona)) +
@@ -319,6 +330,43 @@ private fun BarisKabar(e: KabarPmo, sekarang: Long, mengirim: Boolean, tandai: (
         } else {
             OutlinedButton(onClick = { tandai(e.id) }, enabled = !mengirim) {
                 Text(stringResource(if (mengirim) R.string.pd_mengirim else R.string.pd_tandai_dilihat))
+            }
+        }
+    }
+}
+
+@Composable
+private fun BarisPermintaan(e: KabarPmo, sekarang: Long, mengirim: Boolean, tandai: (Long) -> Unit, putuskan: (Long, Boolean) -> Unit) {
+    val context = LocalContext.current
+    val zona = ZoneId.systemDefault()
+    val d = e.detail
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (e.izin) Lencana(stringResource(R.string.pd_izin), WarnaPasien.Teal, WarnaPasien.TealMuda)
+            else Lencana(stringResource(R.string.pd_keluhan), WarnaPasien.Waspada, WarnaPasien.WaspadaMuda)
+            Spacer(Modifier.size(8.dp))
+            Text(Format.waktu(Instant.ofEpochMilli(e.receivedAt), zona), color = WarnaPasien.Redup, style = MaterialTheme.typography.bodySmall)
+        }
+        if (e.izin) {
+            Text(stringResource(R.string.pd_izin_isi, d?.hari ?: 0))
+            d?.sampai?.let { Text(stringResource(R.string.pd_izin_sampai, Format.tanggalPendek(it)), color = WarnaPasien.Redup, style = MaterialTheme.typography.bodySmall) }
+            when {
+                e.ackedAt == null -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { putuskan(e.id, true) }, enabled = !mengirim) { Text(stringResource(R.string.pd_setujui)) }
+                    OutlinedButton(onClick = { putuskan(e.id, false) }, enabled = !mengirim) { Text(stringResource(R.string.pd_tolak)) }
+                }
+                e.setuju == false -> Text(stringResource(R.string.pd_ditolak_oleh, e.ackedBy.orEmpty(), lalu(context, e.ackedAt, sekarang)), color = WarnaPasien.Buruk, style = MaterialTheme.typography.bodySmall)
+                else -> Text(stringResource(R.string.pd_disetujui_oleh, e.ackedBy.orEmpty(), lalu(context, e.ackedAt, sekarang)), color = WarnaPasien.Baik, style = MaterialTheme.typography.bodySmall)
+            }
+        } else {
+            Text(stringResource(R.string.pd_keluhan_isi))
+            if (d?.dariKotak == true) Text(stringResource(R.string.pd_keluhan_dari_kotak), color = WarnaPasien.Redup, style = MaterialTheme.typography.bodySmall)
+            if (e.ackedAt != null) {
+                Text(stringResource(R.string.pd_dilihat_oleh, e.ackedBy.orEmpty(), lalu(context, e.ackedAt, sekarang)), color = WarnaPasien.Baik, style = MaterialTheme.typography.bodySmall)
+            } else {
+                OutlinedButton(onClick = { tandai(e.id) }, enabled = !mengirim) {
+                    Text(stringResource(if (mengirim) R.string.pd_mengirim else R.string.pd_tandai_dilihat))
+                }
             }
         }
     }

@@ -9,7 +9,7 @@ vulnerable days and missed doses from the rules file, and sends an ESKALASI (mis
 daily summary to the relay. The relay alerts the patient's PMO in the app or in a web page.
 
 ```
-medicine box ──BLE (protocol v3)──▶ patient's phone ──HTTP──▶ relay (laptop / Pi) ──live stream / push──▶ PMO
+medicine box ──BLE (protocol v4)──▶ patient's phone ──HTTP──▶ relay (laptop / Pi) ──live stream / push──▶ PMO
 ```
 
 The repo is a fork of a fall-detection bracelet project. The bracelet code has been removed from
@@ -32,7 +32,7 @@ the app; the old bracelet firmware and the v1 protocol are still in the repo for
 | [`app/`](app/README.md) | Android app module, one app for both the patient and the PMO |
 | ↳ [`app/src/main/java/com/fallbracelet/`](app/src/main/java/com/fallbracelet/README.md) | App source: managers and packages below |
 | ↳ [`adherence/`](app/src/main/java/com/fallbracelet/adherence/README.md) | Medication rules (PRD section 7), rules file reader |
-| ↳ [`kotak/`](app/src/main/java/com/fallbracelet/kotak/README.md) | The medicine box: protocol v3, the BLE link, the simulated ESP32 |
+| ↳ [`kotak/`](app/src/main/java/com/fallbracelet/kotak/README.md) | The medicine box: protocol v4, the BLE link, the simulated ESP32 |
 | ↳ [`ble/`](app/src/main/java/com/fallbracelet/ble/README.md) | BLE scanner for box pairing |
 | ↳ [`data/`](app/src/main/java/com/fallbracelet/data/README.md) | Settings and the patient database `pasien.db` |
 | ↳ [`relay/`](app/src/main/java/com/fallbracelet/relay/README.md) | HTTP client for the relay, relay discovery |
@@ -40,7 +40,7 @@ the app; the old bracelet firmware and the v1 protocol are still in the repo for
 | ↳ [`ui/`](app/src/main/java/com/fallbracelet/ui/README.md) | Activity, view model, Compose screens (`pasien/`, `pmo/`) |
 | [`hardware/dispenser/`](hardware/dispenser/README.md) | 3D-printable upright dispenser after the concept image: a roller feeds one dose pouch from a locked stack into an open alcove (STL, STEP + Python source) |
 | [`firmware/`](firmware/README.md) | Arduino sketches |
-| ↳ [`kotak_obat/`](firmware/kotak_obat/README.md) | The pouch dispenser firmware (ESP32 DevKit, protocol v3); pins in `config.h`, wiring and bench commands in its README |
+| ↳ [`kotak_obat/`](firmware/kotak_obat/README.md) | The pouch dispenser firmware (ESP32 DevKit, protocol v4); pins in `config.h`, wiring and bench commands in its README |
 | [`relay/`](relay/README.md) | Node relay, the PMO web page, API |
 | [`PROTOCOL.md`](PROTOCOL.md) | The BLE contract between the box and the app (v2), and the old bracelet one (v1) |
 | [`docs/`](docs/) | Status, development log and test results (Indonesian) |

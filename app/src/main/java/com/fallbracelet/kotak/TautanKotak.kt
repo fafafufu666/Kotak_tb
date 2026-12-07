@@ -34,7 +34,8 @@ interface TautanKotak {
 
     suspend fun setelWaktu(epochDetik: Long, selisihUtcMenit: Int): Boolean
     suspend fun ack(seq: Long): Boolean
-    suspend fun perintah(p: Byte): Boolean
+    /** A COMMAND; [arg] is its parameter byte, if it takes one (TRAVEL_FILL: days). */
+    suspend fun perintah(p: Byte, arg: Byte? = null): Boolean
     suspend fun tulisConfig(c: ConfigKotak): Boolean
 }
 
@@ -104,7 +105,7 @@ class TautanSimulasi(
 
     override suspend fun ack(seq: Long) = tulis(KotakProtokol.EVENT_ACK, KotakProtokol.tulisAck(seq))
 
-    override suspend fun perintah(p: Byte) = tulis(KotakProtokol.COMMAND, byteArrayOf(p))
+    override suspend fun perintah(p: Byte, arg: Byte?) = tulis(KotakProtokol.COMMAND, if (arg == null) byteArrayOf(p) else byteArrayOf(p, arg))
 
     override suspend fun tulisConfig(c: ConfigKotak): Boolean {
         val ok = tulis(KotakProtokol.CONFIG, KotakProtokol.tulisConfig(c))
@@ -136,6 +137,6 @@ class TautanAktif(val pilihan: StateFlow<TautanKotak>, scope: CoroutineScope) : 
     override fun putus() = pilihan.value.putus()
     override suspend fun setelWaktu(epochDetik: Long, selisihUtcMenit: Int) = pilihan.value.setelWaktu(epochDetik, selisihUtcMenit)
     override suspend fun ack(seq: Long) = pilihan.value.ack(seq)
-    override suspend fun perintah(p: Byte) = pilihan.value.perintah(p)
+    override suspend fun perintah(p: Byte, arg: Byte?) = pilihan.value.perintah(p, arg)
     override suspend fun tulisConfig(c: ConfigKotak) = pilihan.value.tulisConfig(c)
 }

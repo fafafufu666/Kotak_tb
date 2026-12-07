@@ -178,8 +178,17 @@ fun BerandaScreen(vm: PasienViewModel, app: AppViewModel) {
                     when (st.keadaan) {
                         KeadaanKotak.ALARM ->
                             Text(stringResource(R.string.kotak_berbunyi), color = WarnaPasien.Waspada, style = MaterialTheme.typography.titleMedium)
-                        KeadaanKotak.MACET ->
+                        KeadaanKotak.MACET -> {
                             Text(stringResource(R.string.kotak_macet), color = WarnaPasien.Buruk, style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.kotak_kenop_petunjuk), color = WarnaPasien.Redup, style = MaterialTheme.typography.bodySmall)
+                            if (!adaKotak) {
+                                TextButton(onClick = { vm.kenopDaruratSimulasi() }) { Text(stringResource(R.string.kotak_kenop_simulasi)) }
+                            }
+                        }
+                        KeadaanKotak.PENDAFTARAN ->
+                            Text(stringResource(R.string.kotak_pendaftaran), color = WarnaPasien.Waspada, style = MaterialTheme.typography.titleMedium)
+                        KeadaanKotak.ISI_BEPERGIAN ->
+                            Text(stringResource(R.string.kotak_isi_wadah), color = WarnaPasien.Waspada, style = MaterialTheme.typography.titleMedium)
                         KeadaanKotak.DI_BAKI ->
                             Text(stringResource(R.string.kotak_di_baki), color = WarnaPasien.Waspada, style = MaterialTheme.typography.titleMedium)
                         else -> Unit
@@ -203,7 +212,13 @@ fun BerandaScreen(vm: PasienViewModel, app: AppViewModel) {
                             drawStopIndicator = {},
                         )
                     }
-                    if (st.pakaiBaterai) Text(stringResource(R.string.kotak_pakai_baterai), color = WarnaPasien.Waspada)
+                    if (st.pakaiBaterai) {
+                        Text(stringResource(R.string.kotak_pakai_baterai), color = WarnaPasien.Waspada)
+                        st.bateraiPersen?.let { Text(stringResource(R.string.kotak_baterai_persen, it), color = WarnaPasien.Waspada, style = MaterialTheme.typography.bodySmall) }
+                    }
+                    if (!st.sidikJariTerdaftar) {
+                        Text(stringResource(R.string.kotak_sidik_belum), color = WarnaPasien.Buruk, style = MaterialTheme.typography.bodySmall)
+                    }
                     if (st.antrean > 0) {
                         Text(stringResource(R.string.kotak_antrean, st.antrean), color = WarnaPasien.Redup, style = MaterialTheme.typography.bodySmall)
                     }
@@ -231,6 +246,7 @@ fun BerandaScreen(vm: PasienViewModel, app: AppViewModel) {
                     Text(stringResource(R.string.bepergian_beranda_isi), color = WarnaPasien.Redup)
                 }
             }
+            KartuWadahBepergian(vm, keadaan, adaKotak = settings.deviceAddress != null)
 
             // This week, Mon–Sun
             KartuPasien {
@@ -268,6 +284,7 @@ fun BerandaScreen(vm: PasienViewModel, app: AppViewModel) {
                     }
                 }
             }
+            KartuKeluhan(vm, keadaan)
             Spacer(Modifier.height(16.dp))
         }
     }

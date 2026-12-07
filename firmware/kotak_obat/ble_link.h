@@ -1,4 +1,4 @@
-// BLE peripheral for protocol v2 (PROTOCOL.md): advertising as "Kotak-XXXX", the six
+// BLE peripheral for protocol v4 (PROTOCOL.md): advertising as "Kotak-XXXX", the six
 // characteristics, and event delivery (indicate the oldest queued event, resend until ACKed).
 #pragma once
 #include <stdint.h>
@@ -11,7 +11,10 @@ struct BleMessage {
   union {
     TimePacket time;
     ConfigPacket config;
-    uint8_t command;
+    struct {
+      uint8_t code;
+      uint8_t arg;   // parameter byte (TRAVEL_FILL: days); 0 when the write had none
+    } command;
   };
 };
 

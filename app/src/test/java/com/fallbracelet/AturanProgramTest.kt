@@ -136,4 +136,19 @@ class AturanProgramTest {
         val rusak = JSONObject(bawaan).apply { remove("dosis") }.toString()
         PembacaAturan.baca(bawaan, rusak)
     }
+    @Test fun complaintRules() {
+        val a = PembacaAturan.baca(aset("aturan_program.json"), bawaan).aturan
+        assertTrue(a.keluhan.jedaPesanHari > 0)
+        assertTrue("an ADA_KELUHAN message ships", a.pesan.any { it.kapan == "ADA_KELUHAN" })
+        assertTrue(a.notifikasi.pmoKeluhan.isNotBlank())
+        // A main file without the section (older copies): the fallback's value, with a warning.
+        val tanpa = bacaDenganUbahan { it.remove("keluhan") }
+        assertEquals(listOf("keluhan"), tanpa.bagianBermasalah())
+        assertEquals(PembacaAturan.baca(bawaan, bawaan).aturan.keluhan, tanpa.aturan.keluhan)
+        // pmo_keluhan is optional.
+        val tanpaTeks = bacaDenganUbahan { it.getJSONObject("notifikasi").remove("pmo_keluhan") }
+        assertEquals(emptyList<String>(), tanpaTeks.bagianBermasalah())
+        assertTrue(tanpaTeks.aturan.notifikasi.pmoKeluhan.isNotBlank())
+        assertEquals(listOf("keluhan"), bacaDenganUbahan { it.put("keluhan", JSONObject("""{"jeda_pesan_hari": -1}""")) }.bagianBermasalah())
+    }
 }

@@ -2,12 +2,18 @@ package com.fallbracelet.relay
 
 import com.fallbracelet.data.AppSettings
 import com.fallbracelet.data.SettingsRepository
+import org.json.JSONArray
 import org.json.JSONObject
 
 data class LinkedCaregiver(val id: Long, val name: String, val linkedAt: Long)
 data class Invite(val code: String, val expiresAt: Long)
 /** An ESKALASI on the relay and who saw it ("Tandai dilihat"); [by] is null while unseen. */
 data class StatusEskalasi(val deviceAddress: String, val seq: Long, val by: String?, val at: Long?)
+
+/** What the PMO did with a complaint (seen) or a travel request (approved or refused), by relay event id. */
+data class JawabanPmo(val id: Long, val by: String, val at: Long, val setuju: Boolean?)
+
+data class BalasanStatusHarian(val eskalasi: List<StatusEskalasi>, val jawaban: List<JawabanPmo>)
 
 /** The patient phone's side of the relay: registration, heartbeats, invites, ESKALASI and STATUS_HARIAN. */
 class WearerRelay(
@@ -59,10 +65,17 @@ class WearerRelay(
     /** Uploads one ESKALASI (an event with `detail` and the re-send timing); returns its relay id. */
     suspend fun kirimEskalasi(event: JSONObject): Long = client().post("/v1/events", event).getLong("id")
 
-    /** Uploads the daily dose summary; the reply says which ESKALASI the PMO has seen. */
-    suspend fun kirimStatusHarian(ringkasan: JSONObject): List<StatusEskalasi> {
-        val a = client().post("/v1/status-harian", ringkasan).optJSONArray("eskalasi") ?: return emptyList()
-        return List(a.length()) { i ->
+    /** Uploads a complaint or a travel request for the PMO; returns its relay id. */
+    suspend fun kirimKePmo(event: JSONObject): Long = client().post("/v1/events", event).getLong("id")
+
+    /**
+     * Uploads the daily dose summary; the reply says which ESKALASI the PMO has seen and what the PMO
+     * did with complaints and travel requests.
+     */
+    suspend fun kirimStatusHarian(ringkasan: JSONObject): BalasanStatusHarian {
+        val r = client().post("/v1/status-harian", ringkasan)
+        val a = r.optJSONArray("eskalasi") ?: JSONArray()
+        val eskalasi = List(a.length()) { i ->
             val e = a.getJSONObject(i)
             StatusEskalasi(
                 deviceAddress = e.getString("deviceAddress"),
@@ -71,5 +84,12 @@ class WearerRelay(
                 at = if (e.isNull("ackedAt")) null else e.getLong("ackedAt"),
             )
         }
+        val b = r.optJSONArray("jawabanPmo") ?: JSONArray()
+        val jawaban = (0 until b.length()).mapNotNull { i ->
+            val e = b.getJSONObject(i)
+            if (e.isNull("by")) return@mapNotNull null
+            JawabanPmo(e.getLong("id"), e.getString("by"), e.optLong("at"), if (e.isNull("setuju")) null else e.getBoolean("setuju"))
+        }
+        return BalasanStatusHarian(eskalasi, jawaban)
     }
 }

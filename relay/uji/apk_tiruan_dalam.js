@@ -8,7 +8,7 @@ function keadaan() {
     kotak: { keadaan: st.keadaan, sisa: st.sisa, pakaiBaterai: st.pakaiBaterai, antrean: st.antrean, jamDisetel: true, nama: 'Tuntas-SIM', jamMinum: '07.00', durasiAlarmMenit: 30, jendelaAwalMenit: 60, jamKotakMs: Date.now(), selisihUtcMenit: 420, terakhirDiambilMs: st.terakhirDiambilMs, diBakiSejakMs: st.diBakiSejakMs, bolehMemberi: st.bolehMemberi, tersambungHp: st.jangkau },
     aplikasi: { hariKe: 15, totalHari: 168, dosisTercatat: st.dosis, statusHariIni: st.status, waktuTercatatMs: null, demo: true, statusNilai: 'nilai contoh', jamAplikasiMs: Date.now() },
     ...(hasil ? { hasil } : {}),
-    belumDibuat: { kenop_darurat: 'Kenop darurat: hanya sakelar baterai', keluhan_ke_pmo: 'Keluhan belum diteruskan ke PMO' },
+    belumDibuat: { layar_dispenser: 'Driver layar dispenser asli belum ada' },
   };
 }
 function jalankan(p) {

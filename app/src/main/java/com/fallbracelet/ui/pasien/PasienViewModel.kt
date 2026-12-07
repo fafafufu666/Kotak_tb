@@ -25,7 +25,7 @@ class PasienViewModel(app: Application) : AndroidViewModel(app) {
     val pengaturan = p.pengaturan
     val aturan = p.aturan
 
-    // The pouch dispenser in use (the real one or the simulated ESP32), protocol v3
+    // The pouch dispenser in use (the real one or the simulated ESP32), protocol v4
     val linkKotak = k.tautan.link
     val statusKotak = k.tautan.status
     val configKotak = k.tautan.config
@@ -50,7 +50,7 @@ class PasienViewModel(app: Application) : AndroidViewModel(app) {
     var pesanAmbil by mutableStateOf<Int?>(null)
         private set
 
-    /** Takes today's dose from the simulated box; DOSE_TAKEN comes back over protocol v3. */
+    /** Takes today's dose from the simulated box; DOSE_TAKEN comes back over protocol v4. */
     fun ambilDosisSimulasi() = viewModelScope.launch {
         pesanAmbil = null
         pesanAmbil = when (k.ambilDosisSimulasi()) {
@@ -84,6 +84,53 @@ class PasienViewModel(app: Application) : AndroidViewModel(app) {
         p.repo.setKotakDilewati(false)
     }
 
+    // --- Complaint, travel case, fingerprint (protocol v4) ---------------------------------------
+
+    fun catatKeluhan() = viewModelScope.launch { p.catatKeluhan() }
+    fun mintaIzinBepergian(hari: Int) = viewModelScope.launch { p.mintaIzinBepergian(hari) }
+    fun putuskanIzinDemo(id: Long, setuju: Boolean) = viewModelScope.launch { p.putuskanIzinDemo(id, setuju) }
+
+    /** The answer to the last travel-case or fingerprint button (a string id), or null. */
+    var pesanKotak by mutableStateOf<Int?>(null)
+        private set
+    private var hapusPesanKotak: kotlinx.coroutines.Job? = null
+
+    /** Shows [id] for a few seconds only, so it never describes a later state of the box. */
+    private fun tampilkanPesanKotak(id: Int?) {
+        hapusPesanKotak?.cancel()
+        pesanKotak = id
+        if (id != null) hapusPesanKotak = viewModelScope.launch {
+            kotlinx.coroutines.delay(PESAN_AMBIL_MS)
+            pesanKotak = null
+        }
+    }
+
+    /** After the PMO approved: TRAVEL_FILL to the box. */
+    fun isiWadahBepergian(hari: Int) = viewModelScope.launch {
+        tampilkanPesanKotak(if (k.isiWadahBepergian(hari)) R.string.wadah_dimulai else R.string.wadah_mulai_gagal)
+    }
+
+    /** The simulated box fills the travel case (finger, hand, pouches, case lifted). */
+    fun isiWadahSimulasi() = viewModelScope.launch {
+        tampilkanPesanKotak(if (k.isiWadahSimulasi()) null else R.string.wadah_mulai_gagal)
+    }
+
+    fun daftarSidikJari() = viewModelScope.launch {
+        // The box's ENROLL state says "Tempelkan jari pasien…" itself.
+        tampilkanPesanKotak(if (k.daftarSidikJari()) null else R.string.sidik_gagal)
+    }
+
+    fun hapusSidikJari() = viewModelScope.launch {
+        tampilkanPesanKotak(if (k.hapusSidikJari()) null else R.string.sidik_gagal)
+    }
+
+    fun tempelJariSimulasi() {
+        k.tempelJariSimulasi()
+        tampilkanPesanKotak(null)
+    }
+
+    fun kenopDaruratSimulasi() { k.kenopDaruratSimulasi() }
+
     fun nyalakanBepergian(lamaHari: Int) = viewModelScope.launch { p.nyalakanBepergian(lamaHari) }
     fun matikanBepergian() = viewModelScope.launch { p.matikanBepergian() }
 
@@ -99,6 +146,8 @@ class PasienViewModel(app: Application) : AndroidViewModel(app) {
 
     /** "Berhenti ikut program": delete local data, forget the box, back to the mode choice. */
     fun berhentiIkut() = viewModelScope.launch {
+        // The patient's finger leaves the box with them (only possible while it is connected).
+        if (linkKotak.value == com.fallbracelet.ble.LinkState.CONNECTED) k.hapusSidikJari()
         p.hapusSemuaData()
         m.forget()
         m.settings.clearMode()

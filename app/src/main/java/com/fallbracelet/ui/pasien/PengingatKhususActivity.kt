@@ -98,7 +98,7 @@ private fun Isi(p: PasienManager, onSudahMinum: () -> Unit, onTunda: () -> Unit,
     val keadaan = k ?: return
     val a = p.aturan.aturan
     val zona = ZoneId.systemDefault()
-    val pesan = LogikaKepatuhan.pilihPesan(a.pesan, PasienManager.PESAN_HARI_RAWAN, keadaan.hariKe)
+    val pesan = LogikaKepatuhan.pilihPesan(a.pesan, keadaan.kapanPesan, keadaan.hariKe)
     val hari = keadaan.hariIni
 
     Column(

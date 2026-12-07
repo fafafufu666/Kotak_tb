@@ -9,6 +9,7 @@
 
 namespace {
 Preferences prefs;
+bool fingerEnrolled = true;
 DoseSettings current;
 EventPacket queue[EVENT_QUEUE_MAX];
 uint16_t count = 0;
@@ -37,12 +38,18 @@ void begin() {
   if (count) prefs.getBytes("queue", queue, count * sizeof(EventPacket));
   pouchCount = prefs.getUChar("pouches", POUCHES_UNKNOWN);
   takenAt = prefs.getUInt("taken", 0);
+  fingerEnrolled = prefs.getBool("fp", true);
 }
 
 uint8_t pouches() { return pouchCount; }
 void setPouches(uint8_t n) {
   pouchCount = n;
   prefs.putUChar("pouches", n);
+}
+bool enrolled() { return fingerEnrolled; }
+void setEnrolled(bool on) {
+  fingerEnrolled = on;
+  prefs.putBool("fp", on);
 }
 uint32_t lastTaken() { return takenAt; }
 void setLastTaken(uint32_t unixTime) {

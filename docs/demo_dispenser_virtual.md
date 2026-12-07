@@ -38,8 +38,16 @@ halaman /dispenser (HP/tablet kedua) --sensor--> relay (laptop :8787) --> APK (t
    - **Roller macet pada dosis berikutnya**: kantong tidak lewat sinar IR (`JAM`); **Atasi macet**, lalu ulurkan tangan lagi.
    - **HP di luar jangkauan**: ambil dosis, catatan menunggu di dispenser; matikan sakelar → catatan masuk ke tablet dengan **waktu asli**.
    - Kantong dibiarkan di baki: halaman menghitung detiknya. Firmware tidak punya batas waktu baki; aplikasi menghitung dosis terlambat/terlewat menurut jendela dosis.
-   - **Tombol keluhan** (`COMPLAINT` sampai ke HP; penerusan ke PMO belum dibuat).
-   - **Listrik padam** (bendera "pakai baterai"; kenop darurat dan baterai cadangan belum dibuat).
+   - **Tombol keluhan**: `COMPLAINT` sampai ke HP, Beranda menampilkan kartu keluhan, dan bila relay
+     dan PMO terhubung keluhan diteruskan ke PMO sebagai kartu tenang (tanpa alarm).
+   - **Listrik padam**: kotak pindah ke baterai cadangan (persen baterai di layar dan di Beranda,
+     berkurang 1 %/menit, `LOW_BATTERY` di 20 %); **listrik** lagi → mengisi. Riwayat mencatat padam dan pulih.
+   - **Kenop darurat**: saat roller macet, putar kenop → kantong jatuh ke baki (`MANUAL_RELEASE`), lalu ambil.
+   - **Daftarkan jari**: Pengaturan → "Sidik jari pasien" → Daftarkan, lalu tekan **Daftar sidik jari** di
+     halaman (`FP_ENROLLED`). Tanpa jari terdaftar kotak tidak memberi kantong.
+   - **Wadah bepergian**: di Beranda minta izin (1–7 hari) → PMO menyetujui (atau "Setujui (demo)" bila
+     tidak ada PMO) → **Mulai** → sidik jari, tangan, dan ▶/keluar sampai n kantong → angkat wadah
+     (`TRAVEL_FILLED`). Dosis hari ini tidak ikut tercatat.
 8. Sesudah latihan: **Atur ulang demo** di halaman (dispenser siaga, kartrid 12, kantong hari ini
    dilupakan bila mode demo aktif) dan **Atur ulang demo** di tablet.
 
@@ -54,8 +62,27 @@ butuh WebGL; di HP lama gerakannya bisa patah-patah, jadi coba dulu di perangkat
   baki, potongan A–A. AZ/EL menunjukkan sudut kamera. Seret untuk orbit, dua jari/klik kanan untuk
   geser, cubit/gulir untuk zoom, klik ganda untuk fokus.
 - **Inspect**: *Potongan A–A* memotong badan di x = 0 sehingga tumpukan kantong, roller, sinar IR, dan
-  ESP32 terlihat dari kanan (gambar poster juga berupa potongan); *Hotspots* dan *Label & ukuran*
-  (ukuran dari kotak batas CAD); *Follow-cam* memindahkan kamera ke potongan samping saat kantong keluar.
+  ESP32 terlihat dari kanan (gambar poster juga berupa potongan); *Tampilan urai* (exploded view)
+  memisahkan bagian-bagian: cangkang ditumpuk ke atas, isi dikeluarkan ke samping per kelompok
+  (penggerak, sensor ceruk, layar dan sidik jari, ESP32 dan dek, baterai dan pengisian, kartrid), dan
+  kamera mundur agar semuanya terlihat; potongan dan urai tidak bisa menyala bersamaan. *Hotspots*,
+  *Label* (nama bagian), dan *Ukuran* (dari kotak batas CAD, mm) dinyalakan terpisah; *Follow-cam*
+  memindahkan kamera ke potongan samping saat kantong keluar (tidak saat tampilan urai).
+- **Penjelasan bagian**: klik atau ketuk satu bagian di model, titik hotspot, atau labelnya → kartu
+  berisi nama, jenis (cetak, elektronik, baut, kantong), ukuran, kegunaan, dan catatan bila bagian itu
+  belum dibuat atau hanya disimulasikan. Bagian itu disorot hijau (garis samar bila tertutup badan);
+  **Fokuskan kamera** mendekat ke bagian itu dan membuat bagian lain tembus pandang, jadi bagian
+  dalam pun terlihat utuh; **Tampilkan semua bagian** (atau menutup kartu) mengembalikannya. Selama
+  fokus, memilih bagian lain langsung memindahkan sorotannya. Ketuk ruang kosong untuk menutup.
+- **Pengambilan manual per langkah** (panel kanan, di bawah "Langkah pasien berikutnya"): **Mulai**,
+  lalu tekan tombol di baris yang aktif: jam minum (alarm demo bila belum waktunya) → pindai sidik
+  jari → ulurkan tangan → **Lewatkan kantong** (kantong menunggu di depan sinar IR sampai tombol ini
+  ditekan) → ambil kantong → aplikasi mencatat dosis. Tiap baris langsung diberi ✓ atau ✗ dengan apa
+  yang benar-benar terjadi: keadaan dispenser, isi kartrid sebelum dan sesudah, DOSE_TAKEN terkirim
+  atau tertahan, dosis tercatat sebelum dan sesudah, atau alasan dosis tidak dihitung (di luar
+  jendela minum, sudah tercatat). Bila *Roller macet pada dosis berikutnya* dinyalakan, baris sinar IR
+  menjadi ✗ dan tombolnya berganti **Putar kenop darurat**. "lihat bagian" menyorot bagian itu di
+  model. ▶ dinonaktifkan selama mode manual berjalan.
 - **Data teknis** (kanan): isi kartrid, dosis tercatat (dari aplikasi), detik kantong di baki, keadaan
   dispenser, dan spesifikasi dari CAD. Massa PLA dan waktu cetak belum dihitung.
 - **Siklus satu dosis** (bawah): strip fase (jam minum → sidik jari → tangan → roller → sinar IR →

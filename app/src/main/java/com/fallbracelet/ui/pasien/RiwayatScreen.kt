@@ -32,6 +32,7 @@ import com.fallbracelet.adherence.CatatanHari
 import com.fallbracelet.adherence.StatusDosis
 import com.fallbracelet.adherence.Tindakan
 import com.fallbracelet.data.EskalasiEntity
+import com.fallbracelet.data.KejadianPasien
 import com.fallbracelet.data.LogPengingat
 import java.time.Instant
 import java.time.ZoneId
@@ -41,6 +42,8 @@ private sealed interface BarisRiwayat {
     val urut: Instant
     data class Hari(val c: CatatanHari) : BarisRiwayat { override val urut: Instant get() = c.jadwal.jamMinum }
     data class DiLuar(val waktu: Instant) : BarisRiwayat { override val urut: Instant get() = waktu }
+    /** A box event that isn't a dose, a complaint or a travel request. */
+    data class Lain(val k: KejadianPasien) : BarisRiwayat { override val urut: Instant get() = Instant.ofEpochMilli(k.waktu) }
 }
 
 /** P6 Riwayat (design example A): summary tiles, then status per day with source (box / manual) and time, newest first. */
@@ -53,7 +56,8 @@ fun RiwayatScreen(vm: PasienViewModel) {
         .filter { it.hasil == Tindakan.PESAN_KHUSUS.name }
         .groupBy { it.tanggal }
     val kabarPerTanggal = keadaan.eskalasi.filter { it.kirim }.associateBy { it.tanggal }
-    val baris = (keadaan.semuaHari.map { BarisRiwayat.Hari(it) } + keadaan.diLuarJadwal.map { BarisRiwayat.DiLuar(it) })
+    val baris = (keadaan.semuaHari.map { BarisRiwayat.Hari(it) } + keadaan.diLuarJadwal.map { BarisRiwayat.DiLuar(it) } +
+        keadaan.catatanLain.map { BarisRiwayat.Lain(it) })
         .sortedByDescending { it.urut }
 
     Column(Modifier.fillMaxSize()) {
@@ -115,6 +119,11 @@ fun RiwayatScreen(vm: PasienViewModel) {
                     is BarisRiwayat.DiLuar -> KartuPasien(latar = WarnaPasien.TealMuda) {
                         Text(stringResource(R.string.riwayat_di_luar), style = MaterialTheme.typography.bodyMedium)
                         Text(Format.waktu(b.waktu, zona), color = WarnaPasien.Redup, style = MaterialTheme.typography.bodySmall)
+                    }
+                    is BarisRiwayat.Lain -> KartuPasien(latar = if (catatanPenting(b.k)) WarnaPasien.WaspadaMuda else WarnaPasien.TealMuda) {
+                        Text(teksCatatan(b.k), style = MaterialTheme.typography.bodyMedium)
+                        Text(Format.waktu(b.urut, zona), color = WarnaPasien.Redup, style = MaterialTheme.typography.bodySmall)
+                        teksPmoCatatan(b.k)?.let { Text(it, color = WarnaPasien.Redup, style = MaterialTheme.typography.bodySmall) }
                     }
                 }
             }

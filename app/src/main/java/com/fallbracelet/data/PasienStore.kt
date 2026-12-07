@@ -24,7 +24,51 @@ enum class JenisKejadian {
     DOSIS_KOTAK,
     /** The patient pressed "Saya sudah minum obat". */
     KONFIRMASI_MANUAL,
+
+    // Box events that are not doses (protocol v4); kept for Riwayat, never counted as a dose.
+    /** A finger that isn't the patient's (FP_REJECTED). */
+    SIDIK_JARI_DITOLAK,
+    /** The roller jammed (JAM). */
+    MACET,
+    /** The emergency knob released a jammed pouch (MANUAL_RELEASE). */
+    KENOP_DARURAT,
+    /** No pouch left for a verified patient (CARTRIDGE_EMPTY). */
+    KARTRID_KOSONG,
+    /** The cartridge was loaded (REFILLED); [KejadianPasien.nilai] = pouches in it. */
+    ISI_ULANG,
+    /** USB power lost (POWER 1): the backup battery runs the box. */
+    LISTRIK_PADAM,
+    /** USB power back (POWER 0). */
+    LISTRIK_PULIH,
+    /** The box's battery is low (LOW_BATTERY). */
+    BATERAI_LEMAH,
+    /** The patient's finger was registered in the box (FP_ENROLLED 0). */
+    SIDIK_JARI_TERDAFTAR,
+    /** The registered finger was removed (FP_ENROLLED 1). */
+    SIDIK_JARI_DIHAPUS,
+    /** The travel case was filled (TRAVEL_FILLED); [KejadianPasien.nilai] = pouches. Not a dose. */
+    WADAH_BEPERGIAN,
+
+    /**
+     * A complaint or side effect: the box's complaint button (COMPLAINT) or "Ada keluhan" in the app.
+     * Sent to the PMO; while recent, the special reminder uses the `ADA_KELUHAN` messages.
+     */
+    KELUHAN,
+    /**
+     * The patient asked the PMO to allow filling the travel case for [KejadianPasien.nilai] days.
+     * [KejadianPasien.putusan] holds the answer.
+     */
+    IZIN_BEPERGIAN,
+    ;
+
+    companion object {
+        /** Sent to the relay for the PMO (see `PasienManager.sinkronPmo`). */
+        val KE_PMO = setOf(KELUHAN.name, IZIN_BEPERGIAN.name)
+    }
 }
+
+/** The PMO's answer to an [JenisKejadian.IZIN_BEPERGIAN]. */
+enum class PutusanIzin { SETUJU, TOLAK }
 
 /** Where a [KejadianPasien] came from. */
 enum class SumberKejadian { KOTAK, SIMULASI, PASIEN }
@@ -55,6 +99,15 @@ data class KejadianPasien(
      */
     val perangkat: String? = null,
     val seqKotak: Long? = null,
+    /** ISI_ULANG / WADAH_BEPERGIAN: pouches; IZIN_BEPERGIAN: days asked for. */
+    val nilai: Int? = null,
+    /** KELUHAN / IZIN_BEPERGIAN: when the relay took it (real clock) and its id there; null while waiting. */
+    val terkirimPada: Long? = null,
+    val idRelay: Long? = null,
+    /** IZIN_BEPERGIAN: [PutusanIzin] name, who decided and when; KELUHAN: [putusanOleh] = the PMO who saw it. */
+    val putusan: String? = null,
+    val putusanOleh: String? = null,
+    val putusanPada: Long? = null,
 )
 
 /** A `jam_minum` that applies from [berlakuMulai] (ISO date, e.g. 2026-11-23) on. */
@@ -151,6 +204,23 @@ interface PasienDao {
     @Query("DELETE FROM kejadian_pasien WHERE demo = 1")
     suspend fun hapusDemo()
 
+    /** Complaints and travel requests not yet sent to the relay. */
+    @Query("SELECT * FROM kejadian_pasien WHERE jenis IN ('KELUHAN', 'IZIN_BEPERGIAN') AND terkirimPada IS NULL ORDER BY waktu ASC")
+    suspend fun kePmoMenunggu(): List<KejadianPasien>
+
+    @Query("UPDATE kejadian_pasien SET terkirimPada = :pada, idRelay = :id WHERE id = :lokal")
+    suspend fun kePmoTerkirim(lokal: Long, pada: Long, id: Long)
+
+    /** Sent and not yet answered (IZIN) or seen (KELUHAN): the phone asks the relay more often. */
+    @Query("SELECT COUNT(*) FROM kejadian_pasien WHERE jenis IN ('KELUHAN', 'IZIN_BEPERGIAN') AND terkirimPada > :sejak AND putusanOleh IS NULL")
+    suspend fun kePmoBelumDijawab(sejak: Long): Int
+
+    @Query("UPDATE kejadian_pasien SET putusan = :putusan, putusanOleh = :oleh, putusanPada = :pada WHERE idRelay = :idRelay AND putusanOleh IS NULL")
+    suspend fun catatPutusanRelay(idRelay: Long, putusan: String?, oleh: String, pada: Long)
+
+    @Query("UPDATE kejadian_pasien SET putusan = :putusan, putusanOleh = :oleh, putusanPada = :pada WHERE id = :id AND putusanOleh IS NULL")
+    suspend fun catatPutusan(id: Long, putusan: String, oleh: String, pada: Long)
+
     @Query("DELETE FROM kejadian_pasien")
     suspend fun hapusSemuaKejadian()
 
@@ -216,14 +286,14 @@ interface PasienDao {
  */
 @Database(
     entities = [KejadianPasien::class, JamMinumEntity::class, LogPengingat::class, EskalasiEntity::class],
-    version = 5, exportSchema = false,
+    version = 6, exportSchema = false,
 )
 abstract class PasienDatabase : RoomDatabase() {
     abstract fun pasien(): PasienDao
 
     companion object {
         fun create(context: Context): PasienDatabase =
-            Room.databaseBuilder(context, PasienDatabase::class.java, "pasien.db").addMigrations(MIGRASI_1_2, MIGRASI_2_3, MIGRASI_3_4, MIGRASI_4_5).build()
+            Room.databaseBuilder(context, PasienDatabase::class.java, "pasien.db").addMigrations(MIGRASI_1_2, MIGRASI_2_3, MIGRASI_3_4, MIGRASI_4_5, MIGRASI_5_6).build()
 
         /** Stage 2b: adds the reminder log; earlier records stay. */
         val MIGRASI_1_2 = object : Migration(1, 2) {
@@ -256,6 +326,18 @@ abstract class PasienDatabase : RoomDatabase() {
         val MIGRASI_4_5 = object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("UPDATE `kejadian_pasien` SET `jenis` = 'DOSIS_KOTAK' WHERE `jenis` = 'LID_OPEN'")
+            }
+        }
+
+        /** Protocol v4: the box's other events, complaints and travel requests; earlier records stay. */
+        val MIGRASI_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `kejadian_pasien` ADD COLUMN `nilai` INTEGER")
+                db.execSQL("ALTER TABLE `kejadian_pasien` ADD COLUMN `terkirimPada` INTEGER")
+                db.execSQL("ALTER TABLE `kejadian_pasien` ADD COLUMN `idRelay` INTEGER")
+                db.execSQL("ALTER TABLE `kejadian_pasien` ADD COLUMN `putusan` TEXT")
+                db.execSQL("ALTER TABLE `kejadian_pasien` ADD COLUMN `putusanOleh` TEXT")
+                db.execSQL("ALTER TABLE `kejadian_pasien` ADD COLUMN `putusanPada` INTEGER")
             }
         }
 

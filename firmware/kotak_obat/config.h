@@ -103,6 +103,8 @@
 #define STATUS_EVERY_MS 30000          // STATUS is also pushed this often while connected
 #define READY_MS 60000                 // an accepted fingerprint waits this long for a hand
 #define MOTOR_TIMEOUT_MS 8000          // the roller runs this long at most; no pouch through the beam = JAM
+#define ENROLL_MS 60000                // ENROLL waits this long for the patient's finger
+#define TRAVEL_WAIT_MS 600000          // an approved TRAVEL_FILL waits this long for the fingerprint
 #define MOTOR_STEP_MS 3                // 28BYJ-48 half-step interval (~10 rpm at the output)
 
 // --- BLE ---------------------------------------------------------------------------------------

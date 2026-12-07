@@ -82,6 +82,7 @@ addColumn('events', 'demo', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('events', 'resend_every_ms', 'INTEGER');     // from the app's eskalasi.ulang_kirim_menit
 addColumn('events', 'max_resends', 'INTEGER');         // from the app's eskalasi.maks_ulang
 addColumn('wearers', 'ringkasan', 'TEXT');             // latest day summary (day number, demo, ...)
+addColumn('events', 'decision', 'INTEGER');            // IZIN_BEPERGIAN: 1 approved, 0 refused (by acked_by)
 // Event ids are SSE ids (Last-Event-ID) and must never be reused, also after demo events are
 // deleted: older databases get AUTOINCREMENT by rebuilding the table once, keeping every row.
 {
@@ -157,6 +158,12 @@ const q = {
   dropDemoDays: db.prepare('DELETE FROM days WHERE wearer_id = ? AND demo = 1'),
   eskalasiOf: db.prepare(`SELECT id, device_address, seq, acked_by, acked_at FROM events
     WHERE wearer_id = ? AND type = 'ESKALASI' ORDER BY id DESC LIMIT 50`),
+  // Complaints the PMO saw and travel requests the PMO answered, for the patient phone.
+  answersOf: db.prepare(`SELECT id, type, acked_by, acked_at, decision FROM events
+    WHERE wearer_id = ? AND type IN ('KELUHAN', 'IZIN_BEPERGIAN') AND acked_at IS NOT NULL
+    AND (type != 'IZIN_BEPERGIAN' OR decision IS NOT NULL) ORDER BY id DESC LIMIT 50`),
+  decide: db.prepare(`UPDATE events SET acked_by = ?, acked_at = ?, decision = ?
+    WHERE id = ? AND type = 'IZIN_BEPERGIAN' AND acked_at IS NULL`),
 };
 
 // --- Live streams -----------------------------------------------------------------------------
@@ -185,6 +192,7 @@ const eventJson = (e) => ({
   alarms24h: e.alarms_24h, cancelled24h: e.cancelled_24h, message: e.message,
   ackedBy: e.acked_by, ackedAt: e.acked_at, alarm: ALARM_TYPES.has(e.type), escalations: e.escalations,
   detail: parse(e.detail), demo: !!e.demo,
+  decision: e.decision == null ? null : !!e.decision,
 });
 
 /** The last 7 days up to the summary's "today", in the mode (demo or real) the phone is in now. */
@@ -393,6 +401,10 @@ const routes = {
       eskalasi: q.eskalasiOf.all(w.id).map((e) => ({
         id: e.id, deviceAddress: e.device_address, seq: e.seq, ackedBy: e.acked_by, ackedAt: e.acked_at,
       })),
+      jawabanPmo: q.answersOf.all(w.id).map((e) => ({
+        id: e.id, type: e.type, by: e.acked_by, at: e.acked_at,
+        setuju: e.type === 'IZIN_BEPERGIAN' && e.decision != null ? !!e.decision : null,
+      })),
     };
   },
 
@@ -412,10 +424,31 @@ const routes = {
     const c = caregiverAuth(req);
     const e = q.eventById.get(int(p.id));
     if (!e || !q.isLinked.get(e.wearer_id, c.id)) throw new HttpError(404, 'event not found');
+    if (e.type === 'IZIN_BEPERGIAN') throw new HttpError(400, 'answer a travel request with /putusan');
     if (q.ack.run(c.name, now(), e.id).changes) {
       fanOut(e.wearer_id, 'ack', { eventId: e.id, wearerId: e.wearer_id, by: c.name, at: now() });
     }
     return { ok: true };
+  },
+
+  /**
+   * The PMO answers a travel-case request (IZIN_BEPERGIAN): `{ setuju: true|false }`. Only the first
+   * answer counts; the patient phone hears it in its next status-harian reply, other PMOs at once.
+   */
+  'POST /v1/events/:id/putusan': async (req, p) => {
+    const c = caregiverAuth(req);
+    const b = await body(req);
+    if (typeof b.setuju !== 'boolean') throw new HttpError(400, 'setuju (true/false) required');
+    const e = q.eventById.get(int(p.id));
+    if (!e || !q.isLinked.get(e.wearer_id, c.id)) throw new HttpError(404, 'event not found');
+    if (e.type !== 'IZIN_BEPERGIAN') throw new HttpError(400, 'only IZIN_BEPERGIAN can be decided');
+    const at = now();
+    if (q.decide.run(c.name, at, b.setuju ? 1 : 0, e.id).changes) {
+      fanOut(e.wearer_id, 'ack', { eventId: e.id, wearerId: e.wearer_id, by: c.name, at, setuju: b.setuju });
+      return { ok: true, decided: true };
+    }
+    const now2 = q.eventById.get(e.id);
+    return { ok: true, decided: false, by: now2.acked_by, setuju: now2.decision == null ? null : !!now2.decision };
   },
 
   /** Live stream for a caregiver. Reconnect with Last-Event-ID to replay what was missed. */

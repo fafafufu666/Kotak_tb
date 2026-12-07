@@ -7,7 +7,9 @@
 <title>Pendamping</title>
 <!-- PMO side in a browser, served by the relay (PRD 6.2 M1-M3). Link with the patient's 6-digit
      invite code, keep the live stream open, show the 7-day dose row and each ESKALASI, and
-     "Tandai dilihat" (the relay ack; the patient then sees "Dilihat oleh ..."). A browser can't wake
+     "Tandai dilihat" (the relay ack; the patient then sees "Dilihat oleh ..."). Complaints (KELUHAN)
+     and travel-case requests (IZIN_BEPERGIAN, "Setujui"/"Tolak" via /putusan) show as quiet cards
+     under "Keluhan dan permintaan". A browser can't wake
      a locked phone, so the page has to stay open. Texts stay neutral: no diagnosis, no medicine. -->
 <style>
   :root {
@@ -40,6 +42,10 @@
   .pill.ok { color: var(--ok); background: var(--ok-bg); }
   .pill.bad { color: var(--bad); background: var(--bad-bg); }
   .pill.demo { color: var(--demo); background: var(--demo-bg); }
+  .pill.warn { color: var(--warn); background: var(--warn-bg); }
+  .pill.trip-pill { color: var(--teal); background: var(--teal-bg); }
+  .warn-text { color: var(--warn); }
+  .pilih button { flex: 1; width: auto; }
   label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
   input { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border);
           border-radius: 10px; padding: 12px; }
@@ -234,6 +240,9 @@ function onMessage(type, d) {
       if (i >= 0) w.events[i] = { ...w.events[i], ...d }; else w.events.unshift(d);
       w.events.sort((a, b) => b.receivedAt - a.receivedAt || b.id - a.id);
       if (d.escalated) later.delete(d.id);
+      if ((d.type === 'KELUHAN' || d.type === 'IZIN_BEPERGIAN') && !d.ackedAt && !d.replay) {
+        notify(d.wearerName || w.name, d.type === 'KELUHAN' ? 'Pasien melaporkan keluhan.' : `Pasien meminta izin mengisi wadah bepergian (${d.detail?.hari ?? '?'} hari).`, 'minta-' + d.id);
+      }
       maybeRing({ ...d, wearerName: d.wearerName || w.name });
       break;
     }
@@ -246,7 +255,7 @@ function onMessage(type, d) {
         w.ringkasan = d.ringkasan; w.days = d.days;
         if (switched) {
           // Demo ended (or started): the other mode's ESKALASI are gone from the relay.
-          w.events = w.events.filter((e) => e.type !== 'ESKALASI' || !!e.demo === !!d.ringkasan.demo);
+          w.events = w.events.filter((e) => !!e.demo === !!d.ringkasan.demo);
           ringing = ringing.filter((e) => modeNow(e));
           updateAlarm();
         }
@@ -258,7 +267,10 @@ function onMessage(type, d) {
       if (w) { w.offline = true; notify(w.name, 'HP pasien tidak terhubung sejak 15 menit lalu.', 'offline-' + w.id); }
       break;
     case 'ack':
-      if (w) { const e = w.events.find((x) => x.id === d.eventId); if (e) Object.assign(e, { ackedBy: d.by, ackedAt: d.at }); }
+      if (w) {
+        const e = w.events.find((x) => x.id === d.eventId);
+        if (e) Object.assign(e, { ackedBy: d.by, ackedAt: d.at }, typeof d.setuju === 'boolean' ? { decision: d.setuju } : {});
+      }
       ringing = ringing.filter((e) => e.id !== d.eventId);
       updateAlarm();
       break;
@@ -314,6 +326,22 @@ async function acknowledge(id, btn) {
       if (e && !e.ackedAt) Object.assign(e, { ackedBy: me || 'kamu', ackedAt: Date.now() });
     }
     updateAlarm();
+    render();
+  } catch (err) {
+    if (btn) { btn.disabled = false; btn.textContent = 'Gagal mengirim, coba lagi'; }
+  }
+}
+
+/** Answers a travel-case request: the patient's box fills the case only after a yes. */
+async function decide(id, setuju, btn) {
+  if (btn) { btn.disabled = true; btn.textContent = 'Mengirim…'; }
+  try {
+    const r = await api('POST', `/v1/events/${id}/putusan`, { setuju });
+    for (const w of pasien.values()) {
+      const e = w.events.find((x) => x.id === id);
+      if (e && !e.ackedAt) Object.assign(e, r.decided ? { ackedBy: me || 'kamu', ackedAt: Date.now(), decision: setuju }
+        : { ackedBy: r.by, ackedAt: Date.now(), decision: r.setuju });
+    }
     render();
   } catch (err) {
     if (btn) { btn.disabled = false; btn.textContent = 'Gagal mengirim, coba lagi'; }
@@ -406,7 +434,32 @@ function kabarHtml(e) {
   return `<div class="ev"><div class="row"><span class="pill bad">Dosis terlewat</span>
       <span class="muted small">${esc(tanggal)}${d.hariKe ? ` · hari ke-${d.hariKe}` : ''}</span></div>
     <div>${d.terlewatBerturut ? `${d.terlewatBerturut} dosis terlewat berturut-turut` : ''}</div>
+    ${d.adaKeluhan ? '<div class="small warn-text">Pasien sempat melaporkan keluhan.</div>' : ''}
     <div class="muted small">${esc(terakhirDibuka(d.terakhirDibuka))} · dikirim ${jam(e.receivedAt)}${e.escalations ? `, diulang ${e.escalations}×` : ''}</div>
+    ${tail}</div>`;
+}
+
+/** A complaint (KELUHAN) or a travel-case request (IZIN_BEPERGIAN). */
+function permintaanHtml(e) {
+  const d = e.detail || {};
+  if (e.type === 'IZIN_BEPERGIAN') {
+    const tail = !e.ackedAt
+      ? `<div class="row pilih"><button class="primary" data-putusan="${e.id}" data-setuju="1">Setujui</button>
+         <button data-putusan="${e.id}" data-setuju="0">Tolak</button></div>`
+      : `<div class="${e.decision === false ? 'muted' : 'seen'}">${e.decision === false ? 'Ditolak' : 'Disetujui'} oleh ${esc(e.ackedBy)}, ${lalu(e.ackedAt)}</div>`;
+    return `<div class="ev"><div class="row"><span class="pill trip-pill">Izin wadah bepergian</span>
+        <span class="muted small">${hariJam(e.receivedAt)}</span></div>
+      <div>Pasien meminta kotak mengisi wadah bepergian untuk ${Number(d.hari) || '?'} hari.</div>
+      ${d.sampai ? `<div class="muted small">Bepergian sampai ${esc(tglPanjang(d.sampai))}</div>` : ''}
+      ${tail}</div>`;
+  }
+  const tail = e.ackedAt
+    ? `<div class="seen">Dilihat oleh ${esc(e.ackedBy)}, ${lalu(e.ackedAt)}</div>`
+    : `<button data-ack="${e.id}">Tandai dilihat</button>`;
+  return `<div class="ev"><div class="row"><span class="pill warn">Keluhan</span>
+      <span class="muted small">${hariJam(e.receivedAt)}</span></div>
+    <div>Pasien melaporkan keluhan atau efek samping (isinya tidak dikirim). Sapa, dengarkan, dan bantu ia menghubungi petugas kesehatan.</div>
+    ${d.dariKotak ? '<div class="muted small">Lewat tombol keluhan di kotak</div>' : ''}
     ${tail}</div>`;
 }
 
@@ -415,6 +468,8 @@ function pasienHtml(w) {
   const kabar = w.events.filter((e) => e.type === 'ESKALASI' && !!e.demo === !!r.demo);
   const terbuka = kabar.filter((e) => !e.ackedAt);
   const atas = terbuka[0];
+  const minta = w.events.filter((e) => (e.type === 'KELUHAN' || e.type === 'IZIN_BEPERGIAN') && !!e.demo === !!r.demo)
+    .sort((a, b) => !!a.ackedAt - !!b.ackedAt);
   const ad = atas?.detail || {};
   return `<div class="card pasien">
     <div class="row"><div class="grow"><p class="label">Pendamping untuk</p><h2>${esc(w.name)}</h2></div>
@@ -427,6 +482,7 @@ function pasienHtml(w) {
       <div>${esc(terakhirDibuka(ad.terakhirDibuka))}</div>
       ${terbuka.length > 1 ? `<div class="small">${terbuka.length - 1} kabar lain belum dilihat</div>` : ''}
       <button data-ack="${atas.id}">Tandai dilihat</button></div>` : ''}
+    ${minta.length ? `<p class="label" style="margin-top:14px">Keluhan dan permintaan</p>${minta.slice(0, 10).map(permintaanHtml).join('')}` : ''}
     <p class="label" style="margin-top:14px">7 hari terakhir</p>
     ${mingguHtml(w)}
     <p class="label" style="margin-top:14px">Kabar</p>
@@ -501,6 +557,8 @@ $('laterBtn').addEventListener('click', () => { const e = ringing.find((x) => !l
 $('pasien').addEventListener('click', (e) => {
   const b = e.target.closest('[data-ack]');
   if (b) acknowledge(Number(b.dataset.ack), b);
+  const p = e.target.closest('[data-putusan]');
+  if (p && (p.dataset.setuju === '1' || confirm('Tolak permintaan mengisi wadah bepergian?'))) decide(Number(p.dataset.putusan), p.dataset.setuju === '1', p);
 });
 // Any tap on the page also unlocks audio, so a reload followed by a tap is enough.
 document.addEventListener('pointerdown', () => { if (token && !audio.ready) enableSound(); });

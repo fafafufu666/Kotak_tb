@@ -25,7 +25,7 @@ import java.time.ZoneId
  * tab switches, and wires it to the app the way the real dispenser is:
  * - its controls are the simulated box's sensors ([KotakSimulasi]): fingerprint, hand, IR beam
  *   (pouch counted or jammed), tray (pouch lifted), lid lock (refill), complaint button, USB power.
- *   The box decides, as its firmware does, and its events reach the app over protocol v3; taking
+ *   The box decides, as its firmware does, and its events reach the app over protocol v4; taking
  *   the pouch is DOSE_TAKEN, which the app records as "Sudah diminum (kotak)";
  * - dose time: the virtual clock moves to today's dose time (or tomorrow's, once today is settled),
  *   so the app's own reminder and the box's buzzer go off (DEMO_ALARM if the window is already open,
@@ -105,7 +105,7 @@ class SimulasiViewModel(app: Application) : AndroidViewModel(app) {
             ubah {
                 when (k?.sidikJari(cocok, now())) {
                     null, HasilSidikJari.DITERIMA, HasilSidikJari.DITOLAK -> sim.sidikJari(cocok)
-                    HasilSidikJari.BELUM_WAKTUNYA -> sim.tidakDiberi()
+                    HasilSidikJari.BELUM_WAKTUNYA, HasilSidikJari.BELUM_TERDAFTAR, HasilSidikJari.TERDAFTAR -> sim.tidakDiberi()
                 }
                 emptyList()
             }

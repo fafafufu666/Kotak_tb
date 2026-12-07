@@ -5,13 +5,13 @@ import java.nio.ByteOrder
 import java.util.UUID
 
 /**
- * The pouch dispenser's BLE contract, protocol version 3: mirror of
+ * The pouch dispenser's BLE contract, protocol version 4: mirror of
  * `firmware/kotak_obat/ble_protocol.h` (see PROTOCOL.md). The phone side parses STATUS, EVENT and
  * CONFIG and builds ACK, TIME, CONFIG and COMMAND; the box side (`buat*` and `baca*` for what the
  * phone writes) is what the firmware does, used by [KotakSimulasi] and the tests.
  */
 object KotakProtokol {
-    const val VERSI = 3
+    const val VERSI = 4
     const val AWALAN_NAMA = "Kotak"
 
     val LAYANAN: UUID = uuid(1)
@@ -44,6 +44,9 @@ object KotakProtokol {
     const val FLAG_BATERAI_LEMAH = 0x02
     const val FLAG_CONFIG_DISETEL = 0x04
     const val FLAG_PAKAI_BATERAI = 0x08
+    const val FLAG_SIDIK_JARI_TERDAFTAR = 0x10
+    /** TRAVEL_FILL: at most this many days' pouches into the travel case. */
+    const val BEPERGIAN_HARI_MAKS = 7
 
     private fun le(n: Int) = ByteBuffer.allocate(n).order(ByteOrder.LITTLE_ENDIAN)
     private fun le(b: ByteArray) = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
@@ -64,6 +67,7 @@ object KotakProtokol {
             bateraiLemah = flags and FLAG_BATERAI_LEMAH != 0,
             configDisetel = flags and FLAG_CONFIG_DISETEL != 0,
             pakaiBaterai = flags and FLAG_PAKAI_BATERAI != 0,
+            sidikJariTerdaftar = flags and FLAG_SIDIK_JARI_TERDAFTAR != 0,
             antrean = buf.getShort(6).toInt() and 0xFFFF,
             uptimeDetik = buf.getInt(8).toLong() and 0xFFFFFFFFL,
         )
@@ -113,6 +117,7 @@ object KotakProtokol {
         if (s.bateraiLemah) flags = flags or FLAG_BATERAI_LEMAH
         if (s.configDisetel) flags = flags or FLAG_CONFIG_DISETEL
         if (s.pakaiBaterai) flags = flags or FLAG_PAKAI_BATERAI
+        if (s.sidikJariTerdaftar) flags = flags or FLAG_SIDIK_JARI_TERDAFTAR
         return le(UKURAN_STATUS)
             .put(s.keadaan.kode.toByte())
             .put((s.bateraiPersen ?: TANPA_BATERAI).toByte())
@@ -178,6 +183,10 @@ enum class KeadaanKotak(val kode: Int) {
     /** One pouch on the tray, not taken yet. */
     DI_BAKI(5),
     MACET(6),
+    /** ENROLL: waiting for the patient's finger to register it. */
+    PENDAFTARAN(7),
+    /** TRAVEL_FILL approved: waiting for the patient's fingerprint to fill the travel case. */
+    ISI_BEPERGIAN(8),
     TIDAK_DIKENAL(-1);
 
     companion object {
@@ -197,6 +206,14 @@ enum class JenisKejadianKotak(val kode: Int) {
     REFILLED(7),
     COMPLAINT(8),
     CARTRIDGE_EMPTY(9),
+    /** USB power changed: [KejadianKotak.nilai] 1 = lost (backup battery), 0 = back. */
+    POWER(10),
+    /** A jammed pouch was turned out with the emergency knob; the dose follows as DOSE_TAKEN. */
+    MANUAL_RELEASE(11),
+    /** The patient's fingerprint was registered ([KejadianKotak.nilai] 0) or deleted (1). */
+    FP_ENROLLED(12),
+    /** The travel case was filled and lifted off the tray; [KejadianKotak.nilai] = pouches given. */
+    TRAVEL_FILLED(13),
     TIDAK_DIKENAL(-1);
 
     companion object {
@@ -209,6 +226,10 @@ object PerintahKotak {
     const val TEST: Byte = 0x02
     const val DEMO_ALARM: Byte = 0x03
     const val STOP_ALARM: Byte = 0x04
+    const val ENROLL: Byte = 0x05
+    /** Two bytes: TRAVEL_FILL, days (1–7). */
+    const val TRAVEL_FILL: Byte = 0x06
+    const val FP_DELETE: Byte = 0x07
 }
 
 data class StatusKotak(
@@ -221,8 +242,10 @@ data class StatusKotak(
     val jamDisetel: Boolean,
     val bateraiLemah: Boolean,
     val configDisetel: Boolean,
-    /** USB power lost: running on the battery. */
+    /** USB power lost: running on the backup battery. */
     val pakaiBaterai: Boolean = false,
+    /** A patient fingerprint is stored in the sensor. */
+    val sidikJariTerdaftar: Boolean = false,
     /** Events waiting in the box's flash queue. */
     val antrean: Int,
     val uptimeDetik: Long,
@@ -234,7 +257,8 @@ data class KejadianKotak(
     val bateraiPersen: Int?,
     /** 0 when the box's clock wasn't set yet. */
     val epochDetik: Long,
-    /** DOSE_TAKEN: seconds the pouch waited on the tray; REFILLED: pouches loaded; else 0. */
+    /** DOSE_TAKEN: seconds the pouch waited on the tray; REFILLED: pouches loaded; POWER: 1 lost, 0 back;
+     *  FP_ENROLLED: 0 stored, 1 deleted; TRAVEL_FILLED: pouches given; else 0. */
     val nilai: Int = 0,
     /** DOSE_TAKEN: the dose reminder was ringing. */
     val saatAlarm: Boolean = false,

@@ -202,3 +202,60 @@ menulis "Sudah diambil" dan halaman tidak memberi tahu. (3) Keadaan dikirim ke h
 **Belum teruji:** alarm demo lalu jam minum hari yang sama di tablet (hanya tes unit); layar mati 5–10 menit;
 bunyi yang benar-benar terdengar; `relay/uji/uji_dalam_apk.py` (tiruan dan harapannya sudah disesuaikan,
 Playwright tidak terpasang di mesin ini).
+
+## Uji di tablet: fitur esai yang dilengkapi (protokol v4) — 07-12-2026, malam
+
+Tablet Xiaomi 2410CRP4CG (Android 15) lewat adb, APK `id.esgas.kotakobat.satutablet` (build lokal, belum
+di-commit), mode demo, kotak simulasi, tampilan 3D di dalam aplikasi. Uji ujung ke ujung memakai relay
+sementara di laptop (basis data uji terpisah, sudah dihentikan) dan PMO uji "Ani" (halaman web PMO).
+
+| Uji | Hasil |
+|---|---|
+| Tes unit aplikasi | 165 lulus, 0 gagal (baru: 8 di `KotakSimulasiTest`, `JembatanVirtualTest` kenop/daftar, `AturanProgramTest` aturan keluhan, `TampilanPmoTest` keluhan dan izin, `CatatanKotakTest`) |
+| `relay/test.mjs` | Lulus, termasuk blok baru: keluhan dan izin bepergian ke PMO, `/putusan` (jawaban pertama berlaku), `/ack` menolak IZIN_BEPERGIAN |
+| Firmware `kotak_obat` | Dikompilasi untuk DevKit (601 864 B); belum dijalankan di papan |
+| Migrasi `pasien.db` 5 ke 6 | Berjalan di tablet, riwayat lama tetap |
+| Sidik jari | Pengaturan → hapus lalu daftarkan: Beranda memperingatkan "belum terdaftar", kotak ENROLL, `FP_ENROLLED`; Riwayat mencatat dihapus dan terdaftar |
+| Keluhan | "Ada keluhan" di Beranda → kartu keluhan; pengingat khusus memakai pesan `ADA_KELUHAN`; keluhan sampai ke relay, PMO "Tandai dilihat" → Riwayat pasien "PMO: dilihat oleh Ani" |
+| Wadah bepergian | Minta izin 3 hari → relay → PMO "Setujui" → tablet "Disetujui oleh Ani" → Mulai → kotak mengisi; dengan sisa kartrid 2: 2 kantong lalu `CARTRIDGE_EMPTY`; dari halaman 3D dengan ▶: 3 kantong (kartrid 12 → 9), `TRAVEL_FILLED`; dosis hari ini tidak bertambah. Jalur "Setujui (demo)" tanpa PMO tidak dikirim ke relay |
+| Halaman 3D | Listrik padam → baterai 99 % turun, `POWER`; macet → kenop → kantong di baki → ambil (`MANUAL_RELEASE`, lalu `DOSE_TAKEN`); daftar sidik jari; isi wadah lewat ▶ |
+| Halaman web PMO | "Keluhan dan permintaan": kartu keluhan dan "Izin wadah bepergian … Disetujui oleh Ani" |
+| Riwayat | Semua kejadian kotak baru tampil (sidik jari ditolak/terdaftar/dihapus, macet, kenop, kartrid kosong, isi ulang, listrik padam/pulih, baterai lemah, wadah bepergian, keluhan, izin) |
+
+Perbaikan dari uji ini: pesan tombol kotak ("Kotak menunggu sidik jarimu") tetap tampil sesudah wadah
+terisi; sekarang hilang sendiri sesudah 6 detik (dicek dengan build dan tes unit, belum dilihat ulang di tablet).
+
+**Belum teruji:** aplikasi PMO Android (tombol Setujui/Tolak dan notifikasi tenang) di HP lain, hanya tes unit;
+"Tolak" dari PMO lewat relay (hanya tes relay); baterai sampai `LOW_BATTERY` di tablet (hanya tes unit);
+semua driver perangkat keras (R503, VL53L0X, layar, lampu strip) dan kenop mekanis sungguhan.
+
+Catatan: selama uji, alamat relay di tablet berganti ke `http://192.168.0.106:8787` (laptop, relay uji
+sudah dihentikan) dan data demo di tablet diatur ulang. Ganti lewat "Cari relay" sebelum dipakai lagi.
+
+## Halaman 3D: label/ukuran terpisah, penjelasan bagian, tampilan urai — 07-12-2026, malam
+
+Diuji di browser (lebar 800 dan 1400 px, relay uji lokal) dan di tablet Xiaomi (APK satu tablet, lewat DevTools WebView):
+
+| Uji | Hasil |
+|---|---|
+| *Label* dan *Ukuran* terpisah | Masing-masing bisa menyala sendiri; ukuran kini bersatuan mm; titik tanpa bagian CAD (kartrid) tidak menampilkan kotak kosong |
+| Klik/ketuk bagian | Kartu nama, jenis, ukuran, kegunaan, catatan "belum dibuat/disimulasikan"; sorotan hijau (garis tertutup samar); "Fokuskan kamera"; ketuk ruang kosong menutup. Di tablet: ketuk baterai → "Baterai cadangan 18650 · Elektronik · 18,0 × 17,9 × 71,0 mm" |
+| Tampilan urai | Bagian terpisah dalam ±0,8 s, kamera mundur, semua bagian dan label terlihat; mematikannya mengembalikan bagian ke tempatnya dan kamera ke 3/4 depan; menyalakan potongan mematikan urai |
+| Satu dosis (▶) | Tampilan biasa: roller → sinar IR → baki → diambil dengan Follow-cam; tampilan urai: siklus yang sama tanpa Follow-cam |
+| Galat | 0 galat JavaScript di browser |
+
+Belum: `relay/uji/uji_halaman.py` belum diberi pemeriksaan untuk fitur ini (Playwright tidak terpasang di mesin ini).
+
+## Halaman 3D: bagian lain tembus pandang saat fokus, pengambilan manual per langkah — 07-12-2026, malam
+
+Browser (relay uji lokal) dan tablet Xiaomi (APK satu tablet, lewat DevTools WebView, mode demo):
+
+| Uji | Hasil |
+|---|---|
+| Fokuskan kamera | Bagian lain tembus pandang, bagian terpilih tetap pekat dengan garis hijau; "Tampilkan semua bagian" memulihkan semuanya; 0 galat JavaScript |
+| Manual, di dalam jam minum | Alarm → sidik jari (SIAP) → tangan (roller) → kantong menunggu sebelum sinar IR → "Lewatkan kantong": kartrid 10 → 9 → ambil: DOSE_TAKEN dikirim → "Dosis tercatat 0 → 1 dari 168"; enam ✓ |
+| Manual, kantong hari ini sudah diambil | Baris 1 meminta alarm demo dan memberi peringatan; roller macet → baris sinar IR ✗ "Putar kenop darurat" → kenop: "MANUAL_RELEASE, kartrid 11 → 10" → ambil ✓ → baris 6 ✗ "kantong diambil lewat alarm demo, di luar jendela minum" |
+| Manual, sesudah jendela minum tutup | Kantong keluar, dosis tidak dihitung; baris 6 sempat menulis alasan yang salah ("sudah tercatat"). Diperbaiki (alasan dari status hari ini di aplikasi), tetapi kasus ini belum diulang di tablet sesudah perbaikan |
+| ▶ selama mode manual | Dinonaktifkan; aktif lagi sesudah selesai atau Hentikan |
+
+Catatan: pada uji ini juga terlihat pengingat khusus pada jam minum memakai pesan keluhan (`ADA_KELUHAN`), karena keluhan tercatat beberapa jam sebelumnya.

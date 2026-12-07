@@ -136,7 +136,15 @@ class CaregiverManager(
     fun handlePush(data: Map<String, String>) {
         if (current().caregiverToken == null || current().mode != AppMode.CAREGIVER) return
         when (data["kind"]) {
-            "event" -> if (data["type"] == KabarPmo.ESKALASI) {
+            "event" -> if (data["type"] == KabarPmo.KELUHAN || data["type"] == KabarPmo.IZIN_BEPERGIAN) {
+                // Shown from the dashboard on the next refresh; a quiet note now.
+                notif.permintaan(KabarPmo(
+                    id = data["id"]?.toLongOrNull() ?: return, wearerId = data["wearerId"]?.toLongOrNull() ?: 0,
+                    type = data["type"]!!, message = data["message"].orEmpty(), receivedAt = System.currentTimeMillis(),
+                    ackedBy = null, ackedAt = null, escalations = 0, demo = data["demo"] == "1",
+                    detail = data["detail"]?.let { runCatching { DetailEskalasi.dari(JSONObject(it)) }.getOrNull() },
+                ), data["wearerName"].orEmpty())
+            } else if (data["type"] == KabarPmo.ESKALASI) {
                 val e = KabarPmo(
                     id = data["id"]?.toLongOrNull() ?: return,
                     wearerId = data["wearerId"]?.toLongOrNull() ?: 0,
@@ -208,6 +216,18 @@ class CaregiverManager(
 
     fun acknowledgeLater(eventId: Long) = scope.launch { acknowledge(eventId) }
 
+    /** Answers a travel-case request; the patient's box fills the case only after a yes. */
+    suspend fun putuskan(eventId: Long, setuju: Boolean): Boolean {
+        val r = runCatching { client().post("/v1/events/$eventId/putusan", JSONObject().put("setuju", setuju)) }
+            .onFailure { _error.value = teks(R.string.pd_galat_tandai) + " " + sebab(it) }
+            .getOrNull() ?: return false
+        // Another PMO may have answered first: theirs stands.
+        val oleh = if (r.optBoolean("decided")) current().caregiverName.ifBlank { teks(R.string.pd_kamu) } else r.optString("by")
+        val hasil = if (r.optBoolean("decided")) setuju else r.optBoolean("setuju")
+        _pasien.update { l -> l.map { TampilanPmo.denganDilihat(it, eventId, oleh, System.currentTimeMillis(), hasil) } }
+        return true
+    }
+
     /** "Nanti": put the alert aside until the relay sends it again. The notification stays. */
     fun nanti(eventId: Long) = _nanti.update { it + eventId }
 
@@ -278,7 +298,7 @@ class CaregiverManager(
             "event" -> {
                 val e = KabarPmo.dari(d)
                 if (_pasien.value.none { it.id == e.wearerId }) runCatching { refresh() }
-                else onEvent(e, d.optString("wearerName"), d.optBoolean("escalated"))
+                else onEvent(e, d.optString("wearerName"), d.optBoolean("escalated"), d.optBoolean("replay"))
             }
             "days" -> {
                 val r = RingkasanPmo.dari(d.optJSONObject("ringkasan"))
@@ -303,7 +323,8 @@ class CaregiverManager(
             }
             "ack" -> {
                 val eventId = d.getLong("eventId")
-                _pasien.update { l -> l.map { TampilanPmo.denganDilihat(it, eventId, d.optString("by"), d.optLong("at")) } }
+                val setuju = if (d.has("setuju") && !d.isNull("setuju")) d.optBoolean("setuju") else null
+                _pasien.update { l -> l.map { TampilanPmo.denganDilihat(it, eventId, d.optString("by"), d.optLong("at"), setuju) } }
                 berhentiBerdering(eventId)
             }
             "unlinked", "hello" -> runCatching { refresh() }
@@ -311,9 +332,14 @@ class CaregiverManager(
         if (id != null && id > current().lastStreamEventId) settings.setLastStreamEventId(id)
     }
 
-    private fun onEvent(e: KabarPmo, nama: String, diulang: Boolean) {
+    private fun onEvent(e: KabarPmo, nama: String, diulang: Boolean, replay: Boolean = false) {
         _pasien.update { l -> l.map { if (it.id == e.wearerId) TampilanPmo.denganKabar(it, e) else it } }
         val namaPasien = nama.ifBlank { _pasien.value.firstOrNull { it.id == e.wearerId }?.nama.orEmpty() }
+        // A complaint or travel request: a quiet notification, not the escalation alarm.
+        if ((e.keluhan || e.izin) && !e.dilihat && !replay) {
+            notif.permintaan(e, namaPasien)
+            return
+        }
         bunyikan(e, namaPasien, diulang)
     }
 

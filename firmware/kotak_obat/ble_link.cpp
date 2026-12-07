@@ -60,7 +60,8 @@ class WriteCallbacks : public NimBLECharacteristicCallbacks {
     const NimBLEUUID& id = c->getUUID();
     if (id == NimBLEUUID(UUID_COMMAND) && v.size() >= 1) {
       m.kind = BleMessage::CommandMsg;
-      m.command = v.data()[0];
+      m.command.code = v.data()[0];
+      m.command.arg = v.size() >= 2 ? v.data()[1] : 0;
       send(m);
     } else if (id == NimBLEUUID(UUID_TIME) && v.size() >= sizeof(TimePacket)) {
       m.kind = BleMessage::TimeMsg;

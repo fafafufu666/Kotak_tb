@@ -33,6 +33,9 @@
     "maks_hari": 7,
     "eskalasi_aktif": true
   },
+  "keluhan": {
+    "jeda_pesan_hari": 7
+  },
   "pesan": [
     {
       "id": "pesan_1",
@@ -72,11 +75,25 @@
         "{total_hari}",
         "{dosis_tercatat}"
       ]
+    },
+    {
+      "id": "keluhan_1",
+      "kapan": "ADA_KELUHAN",
+      "judul": "Tentang keluhanmu",
+      "isi": "{nama}, kamu sempat melaporkan keluhan. Ceritakan ke petugas kesehatan atau puskesmas, ya. Mereka yang akan menilai apakah pengobatanmu perlu disesuaikan.",
+      "variabel_tersedia": [
+        "{nama}",
+        "{hari_ke}",
+        "{sisa_hari}",
+        "{total_hari}",
+        "{dosis_tercatat}"
+      ]
     }
   ],
   "notifikasi": {
     "pasien_jam_minum": "Sudah waktunya. Ambil obatmu dari kotak, ya.",
     "pasien_hari_rawan": "Ada pesan untukmu hari ini. Buka aplikasi untuk membacanya.",
-    "pmo_eskalasi": "Pasien yang kamu dampingi belum mengambil obat dari kotak beberapa hari. Coba sapa dan tanyakan kabarnya."
+    "pmo_eskalasi": "Pasien yang kamu dampingi belum mengambil obat dari kotak beberapa hari. Coba sapa dan tanyakan kabarnya.",
+    "pmo_keluhan": "Pasien yang kamu dampingi melaporkan keluhan. Sapa, dengarkan, dan bantu ia segera menghubungi petugas kesehatan untuk diperiksa."
   }
 }
