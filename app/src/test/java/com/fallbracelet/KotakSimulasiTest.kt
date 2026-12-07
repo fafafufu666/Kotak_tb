@@ -298,6 +298,58 @@ class KotakSimulasiTest {
         assertEquals(KeadaanKotak.ALARM, st(k, t0 + 22 * 60_000 + 1).keadaan)
     }
 
+    @Test fun aDemoAlarmEarlierInTheDayDoesNotSilenceTheDoseAlarm() {
+        val k = kotakBaru()
+        val hp = Hp(k)
+        // 01.00, dose at 07.00: demo alarm, stopped
+        hp.sambung(epoch(2026, 11, 24, 1, 0), t0)
+        aturDosis(k, t0)
+        k.tulis(P.COMMAND, byteArrayOf(PerintahKotak.DEMO_ALARM), t0 + 1)
+        assertEquals(KeadaanKotak.ALARM, st(k, t0 + 1).keadaan)
+        k.tulis(P.COMMAND, byteArrayOf(PerintahKotak.STOP_ALARM), t0 + 2)
+        // 07.00 the same day, nothing taken in the window: it rings
+        k.tulis(P.TIME, P.tulisWaktu(epoch(2026, 11, 24, 7, 0), 420), t0 + 3)
+        k.detak(t0 + 4)
+        assertEquals(KeadaanKotak.ALARM, st(k, t0 + 4).keadaan)
+    }
+
+    @Test fun aDemoAlarmThatRanOutBeforeAClockJumpDoesNotSilenceTheDoseAlarm() {
+        val k = kotakBaru()
+        val hp = Hp(k)
+        hp.sambung(epoch(2026, 11, 24, 1, 0), t0)
+        aturDosis(k, t0)
+        k.alarmDemo(t0 + 1)
+        // The demo clock jumps to 07.00 while the demo alarm (until 01.10) is still on
+        k.tulis(P.TIME, P.tulisWaktu(epoch(2026, 11, 24, 7, 0), 420), t0 + 2)
+        k.detak(t0 + 3) // the demo alarm ends (at 01.10)
+        k.detak(t0 + 4) // the dose alarm starts
+        assertEquals(KeadaanKotak.ALARM, st(k, t0 + 4).keadaan)
+    }
+
+    @Test fun aPouchTakenDuringAnEarlyDemoAlarmStillLeavesTodaysDose() {
+        val k = kotakBaru()
+        val hp = Hp(k)
+        hp.sambung(epoch(2026, 11, 24, 1, 0), t0)
+        aturDosis(k, t0)
+        k.alarmDemo(t0 + 1)
+        assertEquals(HasilSidikJari.DITERIMA, ambilDosis(k, t0 + 2)) // taken at 01.00, before the window
+        k.tulis(P.TIME, P.tulisWaktu(epoch(2026, 11, 24, 7, 0), 420), t0 + 60_000)
+        k.detak(t0 + 60_001)
+        assertEquals(KeadaanKotak.ALARM, st(k, t0 + 60_001).keadaan)
+    }
+
+    @Test fun stoppingTheAlarmAfterTheDoseTimeSilencesItForTheDay() {
+        val k = kotakBaru()
+        val hp = Hp(k)
+        hp.sambung(epoch(2026, 11, 24, 7, 0), t0)
+        aturDosis(k, t0)
+        k.detak(t0 + 1)
+        assertEquals(KeadaanKotak.ALARM, st(k, t0 + 1).keadaan)
+        k.tulis(P.COMMAND, byteArrayOf(PerintahKotak.STOP_ALARM), t0 + 60_000)
+        k.detak(t0 + 61_000)
+        assertEquals(KeadaanKotak.SIAGA, st(k, t0 + 61_000).keadaan)
+    }
+
     @Test fun commands() {
         val k = kotakBaru()
         val hp = Hp(k)

@@ -70,10 +70,21 @@ void startAlarm(uint32_t now, uint32_t forMs) {
   LOG("reminder ringing for %lu s\n", (unsigned long)(forMs / 1000));
 }
 
+/** Unix time of today's dose (not the early window), or -1 before the clock and the dose time are set. */
+int64_t doseTimeToday() {
+  DoseSettings& d = storage::dose();
+  if (!clockSet || d.hour == DOSE_HOUR_UNSET) return -1;
+  int32_t day = localDay(unixNow());
+  return (int64_t)day * 86400 + d.hour * 3600 + d.minute * 60 - utcOffsetMin * 60;
+}
+
 void stopAlarm() {
   if (!alarmOn) return;
   alarmOn = false;
-  if (clockSet) alarmDoneDay = localDay(unixNow());
+  // Today's reminder counts as done only if the ringing reached the dose time. A demo alarm
+  // (DEMO_ALARM) that ends earlier in the day must not silence the dose reminder later on.
+  int64_t dose = doseTimeToday();
+  if (dose >= 0 && (int64_t)unixNow() >= dose) alarmDoneDay = localDay(unixNow());
   showStage();
   LOG("reminder stopped\n");
 }

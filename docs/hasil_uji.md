@@ -175,3 +175,30 @@ penampil Three.js dengan model CAD `assembled.step`; jalur relay dan APK tidak d
 | Kecepatan gambar | ± 5 fps di Chrome headless dengan render perangkat lunak; di perangkat ber-GPU belum diukur |
 
 Belum: APK asli di tablet bersama halaman ini, dan kelancaran WebGL di HP/tablet kedua yang akan dipakai.
+
+## Uji di tablet: mode satu tablet dan perbaikan bug — 07-12-2026, 16.12–16.32 WIB
+
+Tablet Xiaomi 2410CRP4CG (Android 15) lewat adb, APK `id.esgas.kotakobat.satutablet` dari `main`, mode demo,
+kotak simulasi, tampilan 3D di dalam aplikasi. Halaman diperiksa lewat DevTools WebView.
+
+| Uji | Hasil |
+|---|---|
+| Tes unit aplikasi | 153 lulus, 0 gagal (4 baru di `KotakSimulasiTest`: alarm demo sebelum jam minum tidak membungkam alarm jam minum) |
+| `relay/test.mjs`, firmware `kotak_obat` | Lulus; firmware dikompilasi untuk DevKit (belum dijalankan di papan) |
+| ▶ di dalam jendela minum | Alarm → sidik jari → tangan → baki → diambil ±5–7 detik; dosis 1 → 2/168, "Aplikasi mencatat dosis (2/168)" |
+| ▶ di luar jendela / dosis kedua hari itu | Kantong keluar lewat alarm demo, dosis tidak naik; halaman: "aplikasi tidak menambah dosis"; layar dispenser "Di luar jadwal • 11.00" (tanpa ✓) bila aplikasi mencatat terlewat |
+| "Jam minum" di tab Simulasi | Kotak berbunyi, pengingat khusus (P5) muncul |
+| Laju keadaan ke halaman | 1×/detik (sebelum perbaikan 4×/detik bila saklar relay menyala tanpa relay) |
+| Buka ulang tampilan 3D | Hasil sensor lama tidak ditampilkan lagi; Pengaturan langsung memilih "Di tablet ini" |
+| Rotasi layar | Halaman tidak dimuat ulang |
+| Galat | 0 galat JavaScript, 0 crash di logcat |
+
+Bug yang ditemukan dan diperbaiki: (1) alarm demo (DEMO_ALARM, juga dari ▶) yang berhenti sebelum jam minum
+menandai hari itu "alarm sudah jalan", jadi alarm jam minum hari itu tidak berbunyi; terjadi di `KotakSimulasi`
+dan firmware. (2) ▶ di luar jendela minum memberi kantong yang tidak dihitung aplikasi, tetapi layar dispenser
+menulis "Sudah diambil" dan halaman tidak memberi tahu. (3) Keadaan dikirim ke halaman di aplikasi 4×/detik.
+(4) Pesan hasil sensor lama muncul lagi saat tampilan 3D dibuka. (5) Pengaturan kembali ke "Di perangkat lain".
+
+**Belum teruji:** alarm demo lalu jam minum hari yang sama di tablet (hanya tes unit); layar mati 5–10 menit;
+bunyi yang benar-benar terdengar; `relay/uji/uji_dalam_apk.py` (tiruan dan harapannya sudah disesuaikan,
+Playwright tidak terpasang di mesin ini).

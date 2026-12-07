@@ -500,7 +500,10 @@ let keadaanLama = null;
 
 function terima(k) {
   const lama = S.k;
+  // Keadaan pertama (halaman baru dibuka): hasil sensor yang terbawa adalah hasil lama, jangan ditampilkan lagi.
+  if (!lama && k.hasil) S.hasilId = k.hasil.id;
   S.k = k; S.kDiterima = Date.now();
+  S.dosisLama = lama && lama.aplikasi ? lama.aplikasi.dosisTercatat : null;
   const kk = k.kotak.keadaan;
   if (kk !== keadaanLama) {
     catat('keadaan: ' + kk);
@@ -510,6 +513,10 @@ function terima(k) {
   if (k.hasil && k.hasil.id !== S.hasilId) {
     S.hasilId = k.hasil.id;
     hasil(k.hasil);
+  }
+  if (S.cekDosis && k.aplikasi && k.aplikasi.dosisTercatat > S.cekDosis.sebelum) {
+    S.cekDosis = null;
+    pesan(`Kantong diambil. Aplikasi mencatat dosis (${k.aplikasi.dosisTercatat}/${k.aplikasi.totalHari}).`, 'ok');
   }
   if (lama && lama.kotak.antrean > 0 && k.kotak.antrean === 0 && k.kotak.tersambungHp) {
     catat('antrean terkirim ke HP');
@@ -542,7 +549,18 @@ function hasil(h) {
   if (p === 'ambil') {
     if (r === 'OK') {
       const jauh = S.k && !S.k.dalamJangkauan;
-      return pesan(jauh ? 'Kantong diambil. HP di luar jangkauan: catatan disimpan dulu di dispenser.' : 'Kantong diambil. Catatan DOSE_TAKEN dikirim ke HP.', 'ok');
+      if (jauh) return pesan('Kantong diambil. HP di luar jangkauan: catatan disimpan dulu di dispenser.', 'ok');
+      // Aplikasi hanya menghitung kantong yang diambil di dalam jendela minum, satu per hari.
+      if (S.dosisLama != null) {
+        const cek = { sebelum: S.dosisLama };
+        S.cekDosis = cek;
+        setTimeout(() => {
+          if (S.cekDosis !== cek) return;
+          S.cekDosis = null;
+          pesan('Kantong diambil, tetapi aplikasi tidak menambah dosis: diambil di luar jendela minum, atau dosis hari ini sudah tercatat.', 'wa');
+        }, 5000);
+      }
+      return pesan('Kantong diambil. Catatan DOSE_TAKEN dikirim ke HP.', 'ok');
     }
     return pesan('Tidak ada kantong di baki.', 'wa');
   }
@@ -627,12 +645,26 @@ function lokal(ms) {
   return { tgl: d.toISOString().slice(0, 10), jam: d.toISOString().slice(11, 16).replace(':', '.') };
 }
 
+/** Awal jendela minum hari ini (ms, jam kotak), seperti mulaiJendela di kotak; null bila jam minum belum ada. */
+function mulaiJendela(sekarang) {
+  const k = S.k; if (!k || !k.kotak.jamMinum) return null;
+  const [j, m] = k.kotak.jamMinum.split('.').map(Number);
+  const off = k.kotak.selisihUtcMenit * 60000;
+  const d = new Date(sekarang + off);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), j, m) - off - (k.kotak.jendelaAwalMenit || 0) * 60000;
+}
+
 function ringkasLayar() {
   const k = S.k; if (!k) return null;
   const sekarang = jamKotak();
   const hariIni = sekarang != null ? lokal(sekarang).tgl : null;
   const diambil = k.kotak.terakhirDiambilMs != null ? lokal(k.kotak.terakhirDiambilMs) : null;
-  const sudah = diambil && diambil.tgl === hariIni;
+  // Aturan kotak: kantong hari ini sudah diambil bila diambil sesudah jendela minum hari ini buka.
+  // Kantong peragaan yang diambil sebelum jendela buka tidak menggantikan dosis hari ini.
+  const mulai = sekarang != null ? mulaiJendela(sekarang) : null;
+  const sudah = !!diambil && diambil.tgl === hariIni && (mulai == null || k.kotak.terakhirDiambilMs >= mulai);
+  // Diambil sesudah batas terlewat: aplikasi tetap mencatat dosis hari ini terlewat.
+  const tidakDihitung = sudah && k.aplikasi && k.aplikasi.statusHariIni === 'TERLEWAT';
   let baris = '', warna = '#1d6b2d';
   switch (k.kotak.keadaan) {
     case 'ALARM': baris = 'Waktunya minum'; warna = '#b26a00'; break;
@@ -643,13 +675,14 @@ function ringkasLayar() {
     case 'CARI': baris = 'Saya di sini'; break;
     default:
       if (k.kotak.sisa === 0) { baris = 'Kartrid kosong'; warna = '#c62828'; }
+      else if (tidakDihitung) { baris = 'Di luar jadwal • ' + diambil.jam; warna = '#b26a00'; }
       else if (sudah) baris = 'Sudah diambil • ' + diambil.jam;
       else if (k.kotak.bolehMemberi) { baris = 'Dosis hari ini siap'; warna = '#b26a00'; }
       else baris = 'Belum waktunya';
   }
   let berikut = '';
   if (k.kotak.jamMinum) berikut = 'Berikutnya: ' + (sudah ? 'besok ' : 'hari ini ') + k.kotak.jamMinum;
-  return { baris, warna, berikut, sudah };
+  return { baris, warna, berikut, sudah, tidakDihitung };
 }
 
 /** Panel kanan: langkah pasien berikutnya, dan tombolnya yang disorot. */
@@ -664,7 +697,7 @@ function tampilLangkah(k, ada) {
     else if (kk === 'MACET') judul = 'Roller macet: buka Skenario khusus → Atasi macet';
     else if (k.kotak.sisa === 0) judul = 'Kartrid kosong: perlu isi ulang';
     else if (kk === 'ALARM' || k.kotak.bolehMemberi) { judul = 'Pindai sidik jari pasien'; id = 'bJari'; }
-    else judul = 'Belum waktunya minum (▶ di bawah memutar peragaan dengan alarm demo)';
+    else judul = 'Belum waktunya minum (▶ di bawah memutar peragaan dengan alarm demo; tidak dihitung sebagai dosis)';
   }
   $('langkahJudul').textContent = judul;
   sorot(id);
@@ -1181,7 +1214,7 @@ function gambarLayar() {
   dx.font = '15px system-ui'; dx.fillText('dosis', cx, cy + 24);
   dx.font = '10px system-ui'; dx.fillStyle = '#7a8a94'; dx.fillText('angka dari aplikasi', cx, cy + 66);
   dx.fillStyle = '#e3f3e6'; dx.fillRect(18, 150, 264, 30);
-  dx.fillStyle = r.warna; dx.font = '600 17px system-ui'; dx.fillText((r.sudah ? '✓ ' : '') + r.baris, 150, 171);
+  dx.fillStyle = r.warna; dx.font = '600 17px system-ui'; dx.fillText((r.sudah && !r.tidakDihitung ? '✓ ' : '') + r.baris, 150, 171);
   dx.fillStyle = '#5b6b75'; dx.font = '14px system-ui'; dx.fillText(r.berikut, 150, 202);
   dx.textAlign = 'left';
   const k = S.k.kotak;

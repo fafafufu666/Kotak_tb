@@ -154,7 +154,9 @@ fun PengaturanScreen(vm: PasienViewModel, app: AppViewModel) {
                 if (asliDipasang) {
                     Text(stringResource(R.string.virtual_kotak_asli), color = WarnaPasien.Waspada)
                 } else {
-                    var diPerangkatLain by rememberSaveable { mutableStateOf(maya) }
+                    // This APK is the one-tablet build: "Di tablet ini" first, even with the relay switch on
+                    // (that switch is for the two-device setup and has its own tab).
+                    var diPerangkatLain by rememberSaveable { mutableStateOf(false) }
                     Spacer(Modifier.height(10.dp))
                     Row(
                         Modifier.fillMaxWidth().background(WarnaPasien.Latar, RoundedCornerShape(12.dp)).padding(4.dp),

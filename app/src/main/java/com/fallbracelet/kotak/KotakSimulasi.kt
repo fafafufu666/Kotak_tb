@@ -422,10 +422,8 @@ class KotakSimulasi(
     private fun periksaAlarm(sekarangMs: Long) {
         val t = waktuKotak(sekarangMs)
         alarmSampaiMs?.let { sampai ->
-            if (t >= sampai) {
-                alarmSampaiMs = null
-                alarmSelesaiTanggal = tanggalLokal(t)
-            }
+            // Ended at its own end time, even if the clock jumped past it (demo).
+            if (t >= sampai) akhiriAlarm(sampai)
             return
         }
         val jamDosis = config.jam ?: return
@@ -450,8 +448,20 @@ class KotakSimulasi(
 
     private fun hentikanAlarm(sekarangMs: Long) {
         if (alarmSampaiMs == null) return
+        akhiriAlarm(waktuKotak(sekarangMs))
+    }
+
+    /**
+     * The ringing stopped at [akhirMs] (box clock). Today's reminder counts as done only if the
+     * ringing reached the dose time: a demo alarm (DEMO_ALARM) that ended earlier in the day must not
+     * silence the dose reminder later on.
+     */
+    private fun akhiriAlarm(akhirMs: Long) {
         alarmSampaiMs = null
-        alarmSelesaiTanggal = tanggalLokal(waktuKotak(sekarangMs))
+        val jamDosis = config.jam ?: return
+        val hari = tanggalLokal(akhirMs)
+        val dosis = hari.atTime(jamDosis, config.menit).toInstant(ZoneOffset.ofTotalSeconds(selisihUtcMenit * 60)).toEpochMilli()
+        if (akhirMs >= dosis) alarmSelesaiTanggal = hari
     }
 
     private fun tanggalLokal(epochMs: Long): LocalDate =

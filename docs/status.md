@@ -164,7 +164,7 @@ Asumsi Claude untuk dispenser virtual (05-12-2026):
 - Coba dispenser virtual di tablet sesuai `docs/demo_dispenser_virtual.md`, termasuk 5–10 menit dengan layar mati, lalu laporkan hasilnya agar dicatat di `docs/hasil_uji.md`.
 
 ## 8. Terakhir diperbarui
-07-12-2026, dispenser virtual, dispenser 3D, dan mode satu tablet digabung ke `main`. Sebelumnya: 05-12-2026, dispenser virtual; 25-11-2026, tautan BLE ke kotak asli
+07-12-2026 (sore), uji mode satu tablet di tablet Xiaomi dan lima bug diperbaiki (alarm demo membungkam alarm jam minum, termasuk di firmware; dosis peragaan di luar jendela; laju keadaan ke halaman; pesan lama; pilihan tab), lihat `docs/hasil_uji.md`. Sebelumnya: 07-12-2026, dispenser virtual, dispenser 3D, dan mode satu tablet digabung ke `main`. Sebelumnya: 05-12-2026, dispenser virtual; 25-11-2026, tautan BLE ke kotak asli
 
 - Kotak bertutup diganti dispenser kantong (02-12-2026; build lokal: 136 tes unit lulus, tes relay lulus, firmware dikompilasi untuk DevKit, belum dijalankan di papan). Protokol v3: `DOSE_TAKEN` (sidik jari pasien cocok, satu kantong lewat sinar IR, diangkat dari baki) menggantikan `LID_OPEN`/`LID_CLOSE` dan menjadi satu-satunya catatan "Sudah diminum (kotak)"; kejadian baru `FP_REJECTED`, `JAM`, `REFILLED`, `COMPLAINT`, `CARTRIDGE_EMPTY`; STATUS memuat sisa kantong dan listrik padam. Kotak memberi satu kantong per hari mulai awal jendela minum. Migrasi `pasien.db` 4 ke 5 mengubah catatan `LID_OPEN` lama menjadi dosis dari kotak. Teks persetujuan menyebut sidik jari (hanya disimpan di sensor kotak). Diuji di tablet Xiaomi (mode demo, kotak simulasi) 02-12-2026 21.10–21.16 WIB:
   - migrasi berjalan, riwayat lama tetap; Beranda "Dosis terakhir diambil", "Kartrid: 12 kantong";

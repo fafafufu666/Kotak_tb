@@ -35,6 +35,8 @@ Saklar "Pakai dispenser virtual" dan kode pasangan tetap ada untuk versi dua per
 
 - Model 3D tampil dan bisa diputar; gerakan cukup lancar.
 - Bunyi alarm terdengar tanpa mengetuk layar.
-- Satu dosis penuh (▶) menaikkan "Dosis tercatat" di aplikasi dan di Riwayat.
+- Satu dosis penuh (▶) di dalam jendela minum menaikkan "Dosis tercatat" di aplikasi dan di Riwayat.
+  Di luar jendela minum, ▶ memutar peragaan dengan alarm demo: kantong keluar, tetapi aplikasi tidak
+  menghitungnya sebagai dosis (halaman mengatakannya). Untuk dosis yang dihitung, pakai "Jam minum" di tab Simulasi dulu.
 - Rotasi layar tidak memulai ulang halaman.
 - Bila WebView sistem terlalu lama (Android System WebView), perbarui dari Play Store.

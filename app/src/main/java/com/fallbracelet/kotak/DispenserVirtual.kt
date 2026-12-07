@@ -57,7 +57,11 @@ class DispenserVirtual(
     val kode: StateFlow<KodeVirtual?> = _kode.asStateFlow()
 
     @Volatile private var hasil: Triple<Long, String, HasilSensor>? = null
+    /** Send the state to the relay page now (cleared by [kirimTerus]). */
     @Volatile private var kirimSegera = false
+    /** Send the state to the in-app page now (cleared by [kirimLokalTerus]); a flag of its own, so the
+     *  relay loop, or its absence, can't make the in-app page get the state on every check. */
+    @Volatile private var kirimSegeraLokal = false
     @Volatile private var bunyiTertunda: String? = null
 
     /**
@@ -70,7 +74,7 @@ class DispenserVirtual(
     /** The in-app page is open (true) or closed (false); [kirim] gets "keadaan"/"bunyi" and a JSON object. */
     fun pasangLokal(kirim: ((jenis: String, json: String) -> Unit)?) {
         lokal = kirim
-        kirimSegera = true
+        segarkan()
     }
 
     /** A sensor word from the in-app page; returns its id, which comes back in the state's "hasil". */
@@ -80,7 +84,7 @@ class DispenserVirtual(
         val h = jembatan.jalankan(perintah, System.currentTimeMillis())
         Log.i(TAG, "sensor (lokal) $id '$perintah' -> $h")
         hasil = Triple(id, perintah, h)
-        kirimSegera = true
+        segarkan()
         return id
     }
 
@@ -139,7 +143,10 @@ class DispenserVirtual(
     /** True when a page is open and plays the box's sounds, so the phone stays quiet. */
     val halamanBersuara: Boolean get() = lokal != null || (_aktif.value && _keadaan.value.halamanTersambung)
 
-    fun segarkan() { kirimSegera = true }
+    fun segarkan() {
+        kirimSegera = true
+        kirimSegeraLokal = true
+    }
 
     private fun klien(): RelayClient? {
         val s = hp.value
@@ -205,7 +212,7 @@ class DispenserVirtual(
                 hasil = Triple(d.optLong("id"), perintah, h)
             }
         }
-        kirimSegera = true
+        segarkan()
     }
 
     /** State to the in-app page, the same way as [kirimTerus] does to the relay. */
@@ -220,8 +227,8 @@ class DispenserVirtual(
                 val j = keadaanSekarang(hasil)
                 val kunci = JembatanVirtual.tanpaJam(j)
                 val sekarang = System.currentTimeMillis()
-                if (kirimSegera || kunci != terakhir || sekarang - terakhirMs >= LOKAL_ULANG_MS) {
-                    if (!_aktif.value) kirimSegera = false
+                if (kirimSegeraLokal || kunci != terakhir || sekarang - terakhirMs >= LOKAL_ULANG_MS) {
+                    kirimSegeraLokal = false
                     terakhir = kunci
                     terakhirMs = sekarang
                     l("keadaan", j.toString())

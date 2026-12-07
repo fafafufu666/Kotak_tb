@@ -20,7 +20,7 @@ function jalankan(p) {
   if (p === 'keluar') { if (k !== 'MENGELUARKAN') return 'TIDAK_BERLAKU'; st.sisa--; st.keadaan = 'DI_BAKI'; st.diBakiSejakMs = Date.now(); return 'OK'; }
   if (p === 'macet') { if (k !== 'MENGELUARKAN') return 'TIDAK_BERLAKU'; st.keadaan = 'MACET'; return 'OK'; }
   if (p === 'bebas') { if (k !== 'MACET') return 'TIDAK_BERLAKU'; st.keadaan = 'SIAP'; return 'OK'; }
-  if (p === 'ambil') { if (k !== 'DI_BAKI') return 'TIDAK_BERLAKU'; st.keadaan = 'SIAGA'; st.diBakiSejakMs = null; st.terakhirDiambilMs = Date.now(); st.bolehMemberi = false; if (st.jangkau) st.dosis++; else st.antrean++; st.status = 'DIMINUM'; return 'OK'; }
+  if (p === 'ambil') { if (k !== 'DI_BAKI') return 'TIDAK_BERLAKU'; st.keadaan = 'SIAGA'; st.diBakiSejakMs = null; st.terakhirDiambilMs = Date.now(); st.bolehMemberi = false; if (st.jangkau) { if (st.status !== 'DIMINUM') st.dosis++; } else st.antrean++; /* aplikasi: satu dosis per hari */ st.status = 'DIMINUM'; return 'OK'; }
   if (p === 'padam') { st.pakaiBaterai = true; return 'OK'; }
   if (p === 'listrik') { st.pakaiBaterai = false; return 'OK'; }
   if (p === 'jangkauan tidak') { st.jangkau = false; return 'OK'; }
