@@ -1,0 +1,40 @@
+# Demo dispenser virtual di satu tablet
+
+Cabang `dispenser-satu-tablet`. Tampilan 3D dispenser (halaman yang sama dengan `/dispenser` di relay)
+berjalan **di dalam aplikasi**, tersambung langsung ke kotak simulasi (`KotakSimulasi`). Tidak perlu
+laptop, relay, atau WiFi. Label "DISPENSER VIRTUAL / SIMULASI" tetap tampil; ini bukan dispenser fisik.
+
+## Aplikasi terpisah
+
+- Nama paket `id.esgas.kotakobat.satutablet`, nama aplikasi **Tuntas Satu Tablet**. Terpasang di samping
+  aplikasi asli (`id.esgas.kotakobat`) tanpa menimpanya. Datanya terpisah.
+- Saat demo, jalankan **hanya satu** aplikasi: keduanya bisa sama-sama membunyikan pengingat, tersambung
+  ke kotak, dan melapor ke relay sebagai HP pasien. Bila perlu, tutup paksa yang lain (Info aplikasi → Paksa berhenti).
+- APK versi ori disimpan permanen di Releases: `ori-main-fce0fcb` dan `ori-dispenser3d-9dd13bc`.
+
+## Cara pakai
+
+1. Unduh APK dari Actions (run "Build APK debug" cabang ini → Artifacts → `apk-debug`), pasang di tablet.
+2. Buka **Tuntas Satu Tablet**, jalankan pengaturan awal pasien. Lewati pemasangan kotak asli (kotak simulasi).
+3. Pengaturan → kartu **Dispenser virtual** → **Buka dispenser 3D di tablet ini**.
+4. Tombol Kembali menutup tampilan 3D; bunyi kotak kembali ke speaker tablet.
+
+Saklar "Pakai dispenser virtual" dan kode pasangan tetap ada untuk versi dua perangkat lewat relay.
+
+## Cara kerja
+
+- `app/build.gradle.kts` menyalin `relay/web/dispenser.html` dan `relay/web/aset/` (±2,1 MB) ke
+  `assets/dispenser/` saat build. Satu sumber halaman untuk relay dan APK.
+- `DispenserLokalActivity`: WebView + `WebViewAssetLoader` (`https://appassets.androidplatform.net/dispenser/…`),
+  objek JavaScript `TuntasApk` (`siap()`, `sensor(kata)`), dan `window.dariApk('keadaan'|'bunyi', …)` dari aplikasi.
+- `DispenserVirtual.pasangLokal/sensorLokal`: kata sensor ke `JembatanVirtual`, keadaan ke halaman tiap
+  perubahan dan tiap detik.
+- Uji halaman mode aplikasi: `relay/uji/uji_dalam_apk.py` (tiruan `apk_tiruan_dalam.js`, tanpa relay).
+
+## Yang perlu dicek di tablet Xiaomi (belum diuji di perangkat nyata)
+
+- Model 3D tampil dan bisa diputar; gerakan cukup lancar.
+- Bunyi alarm terdengar tanpa mengetuk layar.
+- Satu dosis penuh (▶) menaikkan "Dosis tercatat" di aplikasi dan di Riwayat.
+- Rotasi layar tidak memulai ulang halaman.
+- Bila WebView sistem terlalu lama (Android System WebView), perbarui dari Play Store.

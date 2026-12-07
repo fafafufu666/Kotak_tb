@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Tuntas</string>
+    <string name="app_name">Tuntas Satu Tablet</string>
     <string name="default_relay_url" translatable="false"></string>
 
     <!-- Pilih mode (layar pertama) -->
@@ -112,6 +112,7 @@
     <!-- P4 Beranda -->
     <string name="beranda_halo">Halo, %1$s</string>
     <string name="beranda_hari_dari">Hari %1$d dari %2$d</string>
+    <string name="beranda_dari_dosis">dari %1$d dosis</string>
     <string name="beranda_sisa">Sisa %1$d hari</string>
     <string name="beranda_belum_mulai">Pengobatan mulai %1$s</string>
     <string name="beranda_selesai">Masa pengobatan sudah selesai</string>
@@ -183,6 +184,9 @@
     <string name="riwayat_sumber_kotak">dari kotak, %1$s</string>
     <string name="riwayat_sumber_manual">konfirmasi manual, %1$s</string>
     <string name="riwayat_di_luar">Diambil di luar jadwal</string>
+    <string name="riwayat_ringkas_diminum">Diminum</string>
+    <string name="riwayat_ringkas_terlewat">Terlewat</string>
+    <string name="riwayat_ringkas_kotak">Lewat dispenser</string>
     <string name="riwayat_kosong">Belum ada riwayat.</string>
     <string name="kabar_menunggu">Kabar ke PMO: menunggu terkirim ke relay</string>
     <string name="kabar_terkirim">Kabar ke PMO: terkirim %1$s, belum dilihat</string>
@@ -274,6 +278,28 @@
     <string name="saluran_kotak_isi">Menjaga sambungan ke kotak obat agar pembukaan kotak langsung tercatat.</string>
     <string name="layanan_kotak_terhubung">Tersambung ke kotak obat</string>
     <string name="layanan_kotak_mencari">Mencari kotak obat…</string>
+    <string name="layanan_kotak_virtual">Dispenser virtual (simulasi) aktif</string>
+    <string name="virtual_penanda">DISPENSER VIRTUAL / SIMULASI</string>
+    <string name="virtual_judul">Dispenser virtual (simulasi)</string>
+    <string name="virtual_isi">Untuk peragaan: halaman web di HP atau tablet lain menjadi badan dispenser (lampu, bunyi, layar, sidik jari, sensor tangan, roller, baki). Otaknya tetap kotak simulasi di aplikasi ini, dan kejadiannya masuk ke catatan yang sama. Ini bukan dispenser fisik.</string>
+    <string name="virtual_aktif">Pakai dispenser virtual</string>
+    <string name="virtual_relay_belum">Atur alamat relay dulu (di bawah); laptop, HP ini, dan perangkat halaman harus di WiFi yang sama.</string>
+    <string name="virtual_relay_putus">Relay belum tersambung. Mencoba lagi…</string>
+    <string name="virtual_halaman_tersambung">Halaman dispenser terbuka dan tersambung</string>
+    <string name="virtual_halaman_tutup">Halaman dispenser dipasangkan, tetapi sedang tidak terbuka</string>
+    <string name="virtual_belum_dipasang">Belum ada halaman dispenser yang dipasangkan</string>
+    <string name="virtual_buka_di">Di perangkat lain, buka %1$s</string>
+    <string name="virtual_kode">Kode pasangan: %1$s (berlaku 10 menit)</string>
+    <string name="virtual_minta_kode">Buat kode pasangan</string>
+    <string name="virtual_lepas">Lepas halaman</string>
+    <string name="virtual_atur_ulang">Atur ulang dispenser</string>
+    <string name="lokal_judul">Dispenser virtual 3D (simulasi)</string>
+    <string name="lokal_buka">Buka dispenser 3D di tablet ini</string>
+    <string name="lokal_isi">Satu tablet saja: tampilan 3D berjalan di dalam aplikasi dan tersambung langsung ke kotak simulasi, tanpa laptop, relay, atau WiFi.</string>
+    <string name="lokal_tab_tablet">Di tablet ini</string>
+    <string name="lokal_tab_lain">Di perangkat lain</string>
+    <string name="virtual_kotak_asli">Dispenser virtual hanya bisa dipakai dengan kotak simulasi. Lupakan kotak asli dulu.</string>
+    <string name="virtual_layar_mati">Agar tetap jalan saat layar mati: Penghemat baterai "Tanpa batasan", Mulai otomatis nyala, dan kunci aplikasi di daftar aplikasi terbaru.</string>
     <string name="atur_kotak_simulasi">Kotak simulasi (ESP32 tiruan di aplikasi): %1$s · protokol v%2$d</string>
     <string name="atur_kotak_jam">Di kotak: jam minum %1$s, alarm %2$d menit</string>
     <string name="atur_kotak_jam_belum">Jam minum belum terkirim ke kotak.</string>

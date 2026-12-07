@@ -4,13 +4,19 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Branch dispenser-satu-tablet: its own package, so it installs NEXT TO the original app
+// (id.esgas.kotakobat) on the same tablet instead of replacing it. Its data is separate.
+val idAplikasi = "id.esgas.kotakobat.satutablet"
+
 // Firebase Cloud Messaging is optional: the Google Services plugin (which reads
-// app/google-services.json, kept out of git) is applied only when that file exists.
-// Without it the app builds and caregivers get alerts over the relay's live stream (SSE).
-if (file("google-services.json").exists()) {
+// app/google-services.json, kept out of git) is applied only when that file exists and has a
+// client for this package. Without it the app builds and caregivers get alerts over the relay's
+// live stream (SSE).
+val googleServices = file("google-services.json")
+if (googleServices.exists() && googleServices.readText().contains("\"$idAplikasi\"")) {
     apply(plugin = "com.google.gms.google-services")
 } else {
-    logger.warn("app/google-services.json not found: building without Firebase push.")
+    logger.warn("app/google-services.json missing or without $idAplikasi: building without Firebase push.")
 }
 
 android {
@@ -18,7 +24,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "id.esgas.kotakobat"
+        applicationId = idAplikasi
         minSdk = 26
         targetSdk = 36
         versionCode = 1
@@ -63,6 +69,7 @@ dependencies {
     implementation(libs.compose.material.icons)
     debugImplementation(libs.compose.ui.tooling)
     implementation(libs.activity.compose)
+    implementation(libs.webkit)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.service)
@@ -79,4 +86,37 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
+}
+
+// The virtual dispenser page and its 3D assets live once, in relay/web/ (the relay serves them to a
+// second device). The APK gets a copy under assets/dispenser/ for DispenserLokalActivity.
+abstract class SalinHalamanDispenser : DefaultTask() {
+    @get:InputDirectory
+    abstract val sumber: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val keluaran: DirectoryProperty
+
+    @get:javax.inject.Inject
+    abstract val berkas: FileSystemOperations
+
+    @TaskAction
+    fun salin() {
+        berkas.sync {
+            from(sumber) {
+                include("dispenser.html", "aset/**")
+                into("dispenser")
+            }
+            into(keluaran)
+        }
+    }
+}
+
+val salinDispenser = tasks.register<SalinHalamanDispenser>("salinHalamanDispenser") {
+    sumber.set(rootProject.layout.projectDirectory.dir("relay/web"))
+}
+androidComponents {
+    onVariants { varian ->
+        varian.sources.assets?.addGeneratedSourceDirectory(salinDispenser, SalinHalamanDispenser::keluaran)
+    }
 }

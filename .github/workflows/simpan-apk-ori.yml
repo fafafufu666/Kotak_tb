@@ -1,0 +1,81 @@
+# Sekali jalan: mem-build APK "versi ori" dari dua commit (tag dibuat oleh Release) dan menyimpannya permanen
+# sebagai GitHub Release (artifact Actions biasa terhapus otomatis setelah beberapa waktu).
+# Berjalan hanya bila file ini berubah. Bila Release dengan tag itu sudah ada, dilewati.
+name: Simpan APK versi ori
+
+on:
+  push:
+    paths:
+      - .github/workflows/simpan-apk-ori.yml
+
+permissions:
+  contents: write
+
+jobs:
+  simpan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tag: ori-main-fce0fcb
+            sha: fce0fcbe47d010b19395f2fd71db52845adebf27
+            judul: "Versi ori: main (fce0fcb)"
+            catatan: "APK debug dari cabang main pada commit fce0fcb, disimpan sebelum versi satu tablet dibuat."
+          - tag: ori-dispenser3d-9dd13bc
+            sha: 9dd13bc508717342aeb82b4f1f4b532c61a8c5df
+            judul: "Versi ori: dispenser-virtual-3d (9dd13bc)"
+            catatan: "APK debug dari cabang dispenser-virtual-3d pada commit 9dd13bc (dispenser 3D lewat relay), disimpan sebelum versi satu tablet dibuat."
+    steps:
+      - name: Cek Release sudah ada
+        id: cek
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ matrix.tag }}" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "ada=1" >> "$GITHUB_OUTPUT"; echo "Release sudah ada, dilewati."
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.cek.outputs.ada != '1'
+        with:
+          ref: ${{ matrix.sha }}
+
+      - uses: actions/setup-java@v4
+        if: steps.cek.outputs.ada != '1'
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+        if: steps.cek.outputs.ada != '1'
+        with:
+          packages: ""
+          log-accepted-android-sdk-licenses: false
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.cek.outputs.ada != '1'
+
+      - name: Siapkan google-services.json dari secret (bila ada)
+        if: steps.cek.outputs.ada != '1'
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          fi
+
+      - name: Build APK debug
+        if: steps.cek.outputs.ada != '1'
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Buat Release dan unggah APK
+        if: steps.cek.outputs.ada != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/*.apk "KotakObat_${{ matrix.tag }}.apk"
+          gh release create "${{ matrix.tag }}" "KotakObat_${{ matrix.tag }}.apk" \
+            -R "$GITHUB_REPOSITORY" --target "${{ matrix.sha }}" --prerelease \
+            --title "${{ matrix.judul }}" --notes "${{ matrix.catatan }}"
