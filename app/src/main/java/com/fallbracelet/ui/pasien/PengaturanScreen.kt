@@ -338,6 +338,7 @@ fun PengaturanScreen(vm: PasienViewModel, app: AppViewModel) {
                         OutlinedButton(onClick = { vm.majukanJam(24 * 60) }) { Text(stringResource(R.string.atur_demo_1h)) }
                         OutlinedButton(onClick = vm::majukanKeBatasTerlewat) { Text(stringResource(R.string.atur_demo_ke_terlewat)) }
                         OutlinedButton(onClick = vm::isiRiwayatContoh) { Text(stringResource(R.string.atur_demo_riwayat)) }
+                        OutlinedButton(onClick = vm::bukaSimulasiPmo) { Text(stringResource(R.string.spmo_buka)) }
                         OutlinedButton(onClick = { vm.ambilDosisSimulasi() }) { Text(stringResource(R.string.kotak_buka_simulasi)) }
                     }
                     vm.pesanAmbil?.let { Text(stringResource(it), color = WarnaPasien.Waspada, style = MaterialTheme.typography.bodySmall) }

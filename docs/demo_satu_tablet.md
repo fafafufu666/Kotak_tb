@@ -49,3 +49,19 @@ Saklar "Pakai dispenser virtual" dan kode pasangan tetap ada untuk versi dua per
 - **Ada keluhan** di Beranda: kartu keluhan, pengingat khusus berganti ke pesan `ADA_KELUHAN` selama
   `keluhan.jeda_pesan_hari`, dan keluhan diteruskan ke PMO bila relay terhubung.
 - Semua kejadian kotak tampil di Riwayat ("Catatan kotak").
+
+## Simulasi PMO (09-12-2026)
+
+Untuk demo satu tablet tanpa relay dan tanpa HP kedua. Hanya tersedia saat mode demo aktif.
+
+- Tombol **Lihat sebagai PMO (simulasi)** ada di Pengaturan → Mode demo, di tab PMO, dan di tab Simulasi.
+  Tombol itu membuka dasbor PMO (kartu yang sama dengan mode PMO) yang diisi dari data tablet ini:
+  hari ke-, deret 7 hari ✓/✗, kabar dosis terlewat (ESKALASI), keluhan, dan izin wadah bepergian.
+- Bila ada ESKALASI yang belum dilihat, pita merah muncul di atas tab pasien; ketuk untuk melihat sebagai PMO.
+  Di layar PMO muncul kotak kabar seperti di HP PMO ("Tandai dilihat" / "Nanti").
+- "Tandai dilihat" dicatat atas nama **PMO (demo)**, jadi Riwayat dan tab PMO pasien menampilkan
+  "Kabar ke PMO: dilihat oleh PMO (demo)". Keluhan yang ditandai di sini tidak dikirim lagi ke relay.
+- Layar diberi pita **SIMULASI PMO**: datanya dari tablet pasien, bukan dari PMO sungguhan.
+
+Langkah cepat: Atur ulang demo → Lompat ke hari 58 → Isi riwayat contoh (2 hari terakhir terlewat →
+eskalasi) → pita merah → Lihat sebagai PMO → Tandai dilihat → kembali, cek Riwayat.

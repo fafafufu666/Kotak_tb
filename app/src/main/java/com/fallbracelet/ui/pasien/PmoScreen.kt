@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -97,6 +98,12 @@ fun PmoScreen(app: AppViewModel, vm: PasienViewModel) {
                 } else {
                     Text(stringResource(R.string.riwayat_hari_ke, terakhir.hariKe, Format.tanggalPendek(java.time.LocalDate.parse(terakhir.tanggal))))
                     Text(teksKabar(terakhir), color = WarnaPasien.Redup)
+                }
+                if (keadaan?.pengaturan?.demo?.aktif == true) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = vm::bukaSimulasiPmo, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.spmo_buka))
+                    }
                 }
             }
             Text(stringResource(R.string.pmo_relay_di_pengaturan), color = WarnaPasien.Redup, style = MaterialTheme.typography.bodySmall)

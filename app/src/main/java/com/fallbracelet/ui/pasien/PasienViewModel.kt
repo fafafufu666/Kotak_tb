@@ -7,13 +7,20 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.fallbracelet.R
+import com.fallbracelet.caregiver.PasienPmo
+import com.fallbracelet.caregiver.SimulasiPmo
 import com.fallbracelet.kotak
 import com.fallbracelet.manager
 import com.fallbracelet.pasien
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 
 /** Patient-mode screens (PRD 6.1). Actions go to [com.fallbracelet.PasienManager]. */
 class PasienViewModel(app: Application) : AndroidViewModel(app) {
@@ -89,6 +96,41 @@ class PasienViewModel(app: Application) : AndroidViewModel(app) {
     fun catatKeluhan() = viewModelScope.launch { p.catatKeluhan() }
     fun mintaIzinBepergian(hari: Int) = viewModelScope.launch { p.mintaIzinBepergian(hari) }
     fun putuskanIzinDemo(id: Long, setuju: Boolean) = viewModelScope.launch { p.putuskanIzinDemo(id, setuju) }
+
+    // --- "Simulasi PMO": the PMO's dashboard on this tablet, from local records (demo mode) --------
+
+    /** Whether the simulated PMO view is open over the patient tabs. */
+    var simulasiPmoTerbuka by mutableStateOf(false)
+        private set
+    fun bukaSimulasiPmo() { simulasiPmoTerbuka = true }
+    fun tutupSimulasiPmo() { simulasiPmoTerbuka = false }
+
+    /** What the PMO would see now; null outside demo mode or before the treatment is set up. */
+    val pasienPmoSimulasi: StateFlow<PasienPmo?> = keadaan.map { k ->
+        if (k == null || !k.pengaturan.demo.aktif) return@map null
+        val n = aturan.aturan.notifikasi
+        SimulasiPmo.pasien(
+            nama = k.pengaturan.namaPanggilan,
+            sekarang = System.currentTimeMillis(),
+            hariIni = k.hariIniTanggal,
+            hariKe = k.hariKe,
+            totalHari = k.totalHari,
+            bepergianSampai = k.bepergian?.sampai,
+            semuaHari = k.semuaHari,
+            eskalasi = k.eskalasi,
+            kejadian = k.catatanLain,
+            adaKeluhan = k.keluhanAktif != null,
+            pesanEskalasi = n.pmoEskalasi,
+            pesanKeluhan = n.pmoKeluhan,
+            zona = ZoneId.systemDefault(),
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** ESKALASI ids put aside with "Nanti" in the simulated PMO's alert box. */
+    var nantiSimulasi by mutableStateOf(emptySet<Long>())
+        private set
+    fun tundaSimulasi(id: Long) { nantiSimulasi = nantiSimulasi + id }
+    fun tandaiDilihatSimulasi(id: Long) = viewModelScope.launch { p.tandaiDilihatSimulasi(id) }
 
     /** The answer to the last travel-case or fingerprint button (a string id), or null. */
     var pesanKotak by mutableStateOf<Int?>(null)

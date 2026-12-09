@@ -170,7 +170,7 @@ fun PmoApp(vm: AppViewModel) {
 }
 
 @Composable
-private fun KotakKabar(b: Berdering, lainnya: Int, mengirim: Boolean, tandai: (Long) -> Unit, nanti: (Long) -> Unit) {
+internal fun KotakKabar(b: Berdering, lainnya: Int, mengirim: Boolean, tandai: (Long) -> Unit, nanti: (Long) -> Unit) {
     val context = LocalContext.current
     val e = b.kabar
     AlertDialog(
@@ -203,7 +203,7 @@ private fun KotakKabar(b: Berdering, lainnya: Int, mengirim: Boolean, tandai: (L
 }
 
 @Composable
-private fun KartuPasienPmo(p: PasienPmo, sekarang: Long, mengirim: Set<Long>, tandai: (Long) -> Unit, putuskan: (Long, Boolean) -> Unit) {
+internal fun KartuPasienPmo(p: PasienPmo, sekarang: Long, mengirim: Set<Long>, tandai: (Long) -> Unit, putuskan: (Long, Boolean) -> Unit) {
     val context = LocalContext.current
     val r = p.ringkasan
     val terbuka = p.belumDilihat

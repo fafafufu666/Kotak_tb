@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -214,6 +215,10 @@ private fun IsiSimulasi(model: ModelSamping, pvm: PasienViewModel, vm: SimulasiV
                     Box(Modifier.size(10.dp).background(if (p.jenis.penting) WarnaPasien.Buruk else WarnaPasien.Baik, CircleShape))
                     Text(teksPeringatan(p), Modifier.padding(start = 10.dp), style = MaterialTheme.typography.bodyMedium)
                 }
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = pvm::bukaSimulasiPmo, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.spmo_buka))
             }
         }
         Text(

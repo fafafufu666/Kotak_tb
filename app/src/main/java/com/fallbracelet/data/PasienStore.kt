@@ -221,6 +221,17 @@ interface PasienDao {
     @Query("UPDATE kejadian_pasien SET putusan = :putusan, putusanOleh = :oleh, putusanPada = :pada WHERE id = :id AND putusanOleh IS NULL")
     suspend fun catatPutusan(id: Long, putusan: String, oleh: String, pada: Long)
 
+    /**
+     * "Simulasi PMO": a complaint seen on this tablet on the PMO's behalf. Not sent to a PMO
+     * afterwards (relay id -1, as for a travel request answered in demo mode).
+     */
+    @Query(
+        "UPDATE kejadian_pasien SET putusanOleh = :oleh, putusanPada = :pada, " +
+            "terkirimPada = COALESCE(terkirimPada, :pada), idRelay = COALESCE(idRelay, -1) " +
+            "WHERE id = :id AND putusanOleh IS NULL"
+    )
+    suspend fun catatDilihatLokal(id: Long, oleh: String, pada: Long)
+
     @Query("DELETE FROM kejadian_pasien")
     suspend fun hapusSemuaKejadian()
 

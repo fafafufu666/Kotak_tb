@@ -385,6 +385,13 @@
     <string name="atur_demo_ke_terlewat">Majukan ke batas terlewat</string>
     <string name="atur_demo_riwayat">Isi riwayat contoh (5 diminum, 2 terlewat)</string>
     <string name="atur_demo_reset">Atur ulang demo</string>
+    <string name="spmo_buka">Lihat sebagai PMO (simulasi)</string>
+    <string name="spmo_pita">SIMULASI PMO · tampilan HP PMO di tablet pasien, tanpa relay</string>
+    <string name="spmo_pita_kabar">%1$d kabar dosis terlewat belum dilihat PMO · ketuk untuk lihat sebagai PMO</string>
+    <string name="spmo_sub">Begini kabar dari tablet pasien tampil di HP PMO. Datanya dari tablet ini (mode demo), bukan dari PMO sungguhan.</string>
+    <string name="spmo_bukan_demo">Simulasi PMO hanya tersedia selama mode demo aktif.</string>
+    <string name="spmo_catatan">Tandai dilihat di sini dicatat atas nama \"PMO (demo)\", sehingga Riwayat pasien menampilkan \"dilihat oleh PMO (demo)\". Dengan relay dan HP PMO sungguhan, kabar yang sama dikirim ke PMO.</string>
+    <string name="spmo_kembali">Kembali ke tampilan pasien</string>
     <string name="atur_demo_alarm_kotak">Picu alarm kotak</string>
     <string name="atur_demo_alarm_henti">Hentikan alarm kotak</string>
     <string name="atur_berhenti">Berhenti ikut program</string>

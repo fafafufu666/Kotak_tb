@@ -18,6 +18,7 @@ import com.fallbracelet.adherence.RencanaEskalasi
 import com.fallbracelet.adherence.RingkasanHarian
 import com.fallbracelet.adherence.StatusDosis
 import com.fallbracelet.adherence.Tindakan
+import com.fallbracelet.caregiver.SimulasiPmo
 import com.fallbracelet.data.AppMode
 import com.fallbracelet.data.AppSettings
 import com.fallbracelet.data.EskalasiEntity
@@ -343,6 +344,24 @@ class PasienManager(
             // Answered here, so it isn't sent to a PMO afterwards (relay id -1: never on the relay).
             dao.kePmoTerkirim(id, System.currentTimeMillis(), -1)
         }
+    }
+
+    /**
+     * "Simulasi PMO" (demo mode only): "Tandai dilihat" pressed on this tablet's PMO view. An
+     * ESKALASI ([SimulasiPmo.idEskalasi]) or a complaint is marked seen by [PMO_DEMO], so the
+     * patient side shows "Kabar ke PMO: dilihat oleh PMO (demo)" as after a real PMO's tap.
+     */
+    suspend fun tandaiDilihatSimulasi(id: Long) {
+        if (!repo.pengaturan.first().demo.aktif) return
+        val pada = System.currentTimeMillis()
+        val tanggal = SimulasiPmo.tanggalEskalasi(id)
+        if (tanggal != null) {
+            val e = keadaan.value?.eskalasi?.firstOrNull { it.tanggal == tanggal.toString() && it.demo } ?: return
+            dao.eskalasiDilihat(e.perangkat, e.tanggal, PMO_DEMO, pada)
+        } else {
+            dao.catatDilihatLokal(id, PMO_DEMO, pada)
+        }
+        pemicuSinkron.trySend(Unit)
     }
 
     /** The time the box should keep: the app's clock (the virtual one in demo mode) and the UTC offset. */

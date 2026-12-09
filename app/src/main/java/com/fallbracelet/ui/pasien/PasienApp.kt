@@ -72,6 +72,7 @@ fun PasienApp(vm: PasienViewModel, app: AppViewModel, enableBluetooth: () -> Uni
             p.persetujuanPada == null -> PersetujuanScreen(vm)
             !p.sudahMulai -> MulaiScreen(vm)
             settings.deviceAddress == null && !p.kotakDilewati -> PasangkanScreen(app, vm, enableBluetooth)
+            vm.simulasiPmoTerbuka && p.demo.aktif -> com.fallbracelet.ui.pmo.SimulasiPmoLayar(vm)
             else -> TabUtama(vm, app, demo = p.demo.aktif)
         }
     }
@@ -92,6 +93,17 @@ private fun TabUtama(vm: PasienViewModel, app: AppViewModel, demo: Boolean) {
             if (demo || virtual) Column(Modifier.statusBarsPadding()) {
                 if (virtual) Pita(R.string.virtual_penanda, WarnaPasien.Virtual)
                 if (demo) Pita(R.string.demo_penanda, WarnaPasien.Demo)
+                // Demo: a report the (simulated) PMO hasn't seen yet, one tap from the PMO's view
+                val pmo by vm.pasienPmoSimulasi.collectAsState()
+                val belum = pmo?.belumDilihat?.size ?: 0
+                if (demo && belum > 0) {
+                    Box(
+                        Modifier.fillMaxWidth().background(WarnaPasien.Buruk).clickable(onClick = vm::bukaSimulasiPmo).padding(vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(stringResource(R.string.spmo_pita_kabar, belum), color = Color.White, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
             }
         },
         bottomBar = {
